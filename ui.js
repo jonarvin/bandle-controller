@@ -1,0 +1,64 @@
+// Små hjälpare som spelledarens och lagens vyer delar.
+import { currentSong, currentPull, teamById, standings } from './game.js';
+
+const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+export const esc = value => String(value).replace(/[&<>"']/g, c => ESCAPES[c]);
+const color = team => (/^#[0-9a-f]{6}$/i.test(team?.color) ? team.color : '#f3f3f3');
+export const teamStyle = team => `style="--team:${color(team)}"`;
+export const points = n => `${esc(n)} poäng`;
+
+/** Byter innehåll bara när det ändrats, och behåller fokus och påbörjad text. */
+export function setHTML(el, html) {
+  if (el.lastHTML === html) return;
+  el.lastHTML = html;
+  const active = el.contains(document.activeElement) ? document.activeElement : null;
+  const key = active?.dataset.k;
+  const typed = active?.tagName === 'INPUT' ? active.value : null;
+  el.innerHTML = html;
+  if (!key) return;
+  const again = el.querySelector(`[data-k="${CSS.escape(key)}"]`);
+  if (!again) return;
+  if (typed !== null) again.value = typed;
+  again.focus({ preventScroll: true });
+}
+
+/** Linjen med en station per nivå. Klickbar hos spelledaren. */
+export function trackHTML(g, clickable) {
+  const song = currentSong(g);
+  const stops = song.points.map((p, i) => {
+    const pulled = song.pulls[i];
+    const team = pulled && teamById(g, pulled.team);
+    const mark = pulled?.result === 'right' ? '✓ ' : pulled?.result === 'wrong' ? '✗ ' : '';
+    const cls = ['stop', i === g.level && 'now', i < g.level && 'passed', team && 'pulled', pulled?.result === 'wrong' && 'wrong'];
+    const inner = `<span class="dot">${esc(p)}</span><span class="who">${team ? mark + esc(team.name) : ''}</span>`;
+    const attrs = `class="${cls.filter(Boolean).join(' ')}" ${team ? teamStyle(team) : ''} ${i === g.level ? 'aria-current="step"' : ''}`;
+    return clickable
+      ? `<li><button type="button" ${attrs} data-do="level" data-level="${i}" data-k="level${i}" aria-label="Gå till nivån för ${points(p)}">${inner}</button></li>`
+      : `<li><div ${attrs}>${inner}</div></li>`;
+  });
+  return `<ol class="track">${stops.join('')}</ol>`;
+}
+
+export function standingsHTML(g, mine) {
+  const rows = standings(g).map(t => `
+    <li class="${t.id === mine ? 'mine' : ''}" ${teamStyle(t)}>
+      <span class="place">${t.place}</span><span class="name">${esc(t.name)}</span><span class="score">${esc(t.score)}</span>
+    </li>`);
+  return `<ol class="standings">${rows.join('')}</ol>`;
+}
+
+export const pulledTeam = g => teamById(g, currentPull(g)?.team);
+
+export const store = {
+  get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* privat läge */ } },
+  remove(key) { try { localStorage.removeItem(key); } catch { /* privat läge */ } },
+};
+
+/** Håller skärmen tänd så länge sidan syns, där webbläsaren stödjer det. */
+export function keepAwake() {
+  const ask = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').catch(() => {}); };
+  document.addEventListener('visibilitychange', ask);
+  document.addEventListener('click', ask, { once: true });
+  ask();
+}
