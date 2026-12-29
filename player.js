@@ -25,7 +25,7 @@ export function startPlayer(root, code) {
       <p id="net" class="net" role="status"></p>
       <div id="top"></div>
       <section id="pick" hidden>
-        <h1>Vilket lag är ni?</h1>
+        <h1 id="who">Vilket lag är ni?</h1>
         <div id="pickList"></div>
         <form id="newTeam" class="inline">
           <input name="name" maxlength="24" placeholder="Nytt lag" aria-label="Namn på nytt lag" autocomplete="off" required>
@@ -62,6 +62,12 @@ export function startPlayer(root, code) {
     if (g && m.g.rev < g.rev) return; // ett äldre läge som kom sent
     g = m.g;
     showGame(g.kind);
+    if (g.kind === 'emoji') {
+      $('who').textContent = 'Vem spelar?';
+      const input = root.querySelector('#newTeam input');
+      input.placeholder = 'Nytt lag eller ny spelare';
+      input.setAttribute('aria-label', 'Namn på lag eller spelare');
+    }
     if (me) {
       const team = G.teamById(g, me.id) ?? (joined ? null : G.teamByName(g, me.name));
       if (team) {
@@ -152,7 +158,7 @@ export function startPlayer(root, code) {
     const team = G.teamById(g, me.id);
     const worth = G.currentSong(g).points[g.level];
     setHTML($('top'), `
-      <div class="head" ${teamStyle(team)}><h1 class="teamName">${esc(team.name)}</h1><button type="button" class="btn quiet" data-switch data-k="switch">Byt lag</button></div>
+      <div class="head" ${teamStyle(team)}><h1 class="teamName">${esc(team.name)}</h1><button type="button" class="btn quiet" data-switch data-k="switch">${g.kind === 'emoji' ? 'Byt' : 'Byt lag'}</button></div>
       ${G.isEmoji(G.currentSong(g)) ? '' : trackHTML(g, false)}
       <p class="level">${roundName(g, g.song)}<strong>${done ? 'Rättning' : points(worth)}</strong></p>`);
     if (done) return showForm(null);
@@ -205,10 +211,10 @@ export function startPlayer(root, code) {
     const song = G.currentSong(g);
     const pulls = Object.values(song.pulls);
     const solution = G.isEmoji(song) ? solutionHTML(song) : '';
-    if (!pulls.length) return `${solution}<p class="empty">${solution ? 'Inget lag svarade.' : 'Inget lag drog i den här låten.'}</p>`;
-    const verdict = { right: 'Rätt', wrong: 'Fel' };
+    if (!pulls.length) return `${solution}<p class="empty">${solution ? 'Ingen svarade.' : 'Inget lag drog i den här låten.'}</p>`;
+    const verdict = p => (p.result === 'right' ? `Rätt, +${esc(p.points)}` : p.result === 'wrong' ? 'Fel' : '');
     return `${solution}<ul class="answers">${pulls.map(p => `<li ${teamStyle(G.teamById(g, p.team))}>${answerHTML(g, p)}
-      ${verdict[p.result] ? `<span class="verdict ${p.result}">${verdict[p.result]}</span>` : ''}</li>`).join('')}</ul>`;
+      ${verdict(p) ? `<span class="verdict ${esc(p.result)}">${verdict(p)}</span>` : ''}</li>`).join('')}</ul>`;
   }
 
   $('answer').addEventListener('submit', e => {

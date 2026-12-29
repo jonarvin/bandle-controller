@@ -62,10 +62,13 @@ export const emojiHTML = song => `<div class="emoji"><p class="emojis">${esc(son
 export const solutionHTML = song => `<div class="emoji solved"><p class="emojis">${esc(song.emojis)}</p>
   <p class="title">${esc(song.title)}</p><p>${esc(song.artist)}</p></div>`;
 
+/** Ställningen, med poängen från frågan som just rättats i emojiquizet. */
 export function standingsHTML(g, mine) {
+  const song = currentSong(g);
+  const gained = t => (g.kind === 'emoji' && song.done && song.pulls[t.id]?.result === 'right' ? `<span class="gain">+${esc(song.pulls[t.id].points)}</span>` : '');
   const rows = standings(g).map(t => `
     <li class="${t.id === mine ? 'mine' : ''}" ${teamStyle(t)}>
-      <span class="place">${t.place}</span><span class="name">${esc(t.name)}</span><span class="score">${esc(t.score)}</span>
+      <span class="place">${t.place}</span><span class="name">${esc(t.name)}</span>${gained(t)}<span class="score">${esc(t.score)}</span>
     </li>`);
   return `<ol class="standings">${rows.join('')}</ol>`;
 }

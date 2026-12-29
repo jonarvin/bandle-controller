@@ -171,11 +171,13 @@ button.stop:enabled:hover .dot { border-color: var(--text); }
 .answerForm .btn { min-height: 3.25rem; font-size: 1.2rem; }
 
 .standings { display: grid; gap: .35rem; margin-top: .6rem; }
-.standings li { display: grid; grid-template-columns: 1.5rem 1fr auto; gap: .75rem; align-items: baseline; padding: .55rem .9rem; border-radius: 8px; background: var(--panel); }
-.standings .name { font-weight: 600; color: var(--team); overflow-wrap: anywhere; }
+.standings li { display: flex; gap: .75rem; align-items: baseline; padding: .55rem .9rem; border-radius: 8px; background: var(--panel); }
+.standings .name { flex: 1; min-width: 0; font-weight: 600; color: var(--team); overflow-wrap: anywhere; }
 .standings .mine { outline: 2px solid var(--team); }
 .standings .score { font-size: 1.6rem; }
-.place { color: var(--muted); }
+.place { color: var(--muted); min-width: 1.2rem; }
+.gain { font-weight: 600; padding: 0 .5rem; border-radius: 6px; background: #1c7a41; }
+.panel .standings li { background: var(--ink); }
 
 /* Startsidan */
 .start { max-width: 46rem; margin: 1.5rem auto; display: grid; gap: 1.25rem; grid-template-columns: 1fr 1fr; }

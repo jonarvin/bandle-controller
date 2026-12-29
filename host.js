@@ -2,7 +2,7 @@
 // ordning de kommer in, och lagens mobiler får en kopia av läget.
 import * as G from './game.js';
 import { connect } from './net.js';
-import { GAMES, showGame, roundName, esc, points, setHTML, teamStyle, trackHTML, answerHTML, emojiHTML, solutionHTML, pulledTeam, store, keepAwake } from './ui.js';
+import { GAMES, showGame, roundName, esc, points, setHTML, teamStyle, trackHTML, answerHTML, emojiHTML, solutionHTML, standingsHTML, pulledTeam, store, keepAwake } from './ui.js';
 import { brakeSound, unlockSound } from './sound.js';
 import { pickQuestion } from './emoji-songs.js';
 import { qrcode } from './vendor/qrcode.js';
@@ -42,15 +42,16 @@ export async function startHost(root, kind) {
     <div class="host">
       <section class="stage panel" id="stage" aria-live="polite"></section>
       <section class="teams">
-        <div class="head"><h2>Lag</h2><span id="teamTools"></span></div>
+        <div class="head"><h2>${emoji ? 'Lag och spelare' : 'Lag'}</h2><span id="teamTools"></span></div>
         <div id="teamList"></div>
         <form id="addTeam" class="inline">
-          <input name="name" maxlength="24" placeholder="Lagets namn" aria-label="Lagets namn" autocomplete="off" required>
-          <button class="btn">Lägg till lag</button>
+          <input name="name" maxlength="24" placeholder="${emoji ? 'Lag eller spelare' : 'Lagets namn'}" aria-label="${emoji ? 'Namn på lag eller spelare' : 'Lagets namn'}" autocomplete="off" required>
+          <button class="btn">${emoji ? 'Lägg till' : 'Lägg till lag'}</button>
         </form>
         <p class="error" id="teamError" role="alert"></p>
       </section>
       <aside class="side">
+      ${emoji ? '<section class="panel" id="standings" hidden></section>' : ''}
       <section class="join panel">
         <h2>Anslut mobiler</h2>
         <div class="qr" role="img" aria-label="QR-kod till spelet">${qrSVG(link)}</div>
@@ -137,7 +138,7 @@ export async function startHost(root, kind) {
       <div class="row next">
         <button type="button" class="btn ${everyone ? 'primary' : ''}" data-do="finish" data-k="finish">Visa svaret</button>
         ${count ? '' : '<button type="button" class="btn quiet" data-do="skip" data-k="skip">Byt fråga</button>'}
-        <span class="count">${count} av ${g.teams.length} lag har svarat</span>
+        <span class="count">${count} av ${g.teams.length} har svarat</span>
       </div>`;
   }
 
@@ -180,7 +181,7 @@ export async function startHost(root, kind) {
     const ready = G.allJudged(song);
     const newest = g.song === g.songs.length - 1;
     const quiz = G.isEmoji(song); // gamla Bandle-spel kan ha emojifrågor i sig
-    const none = quiz ? 'Inget lag svarade.' : 'Inget lag drog i den här låten.';
+    const none = quiz ? 'Ingen svarade.' : 'Inget lag drog i den här låten.';
     return `
       ${quiz ? solutionHTML(song) : ''}
       ${pulls.length ? `<ul class="answers">${pulls.map(([level, p]) => `
@@ -192,7 +193,7 @@ export async function startHost(root, kind) {
         <button type="button" class="btn primary" ${ready ? '' : 'disabled'} ${newest ? 'data-do="nextRound"' : `data-do="song" data-song="${g.song + 1}"`} data-k="nextSong">${!newest ? roundName(g, g.song + 1) : emoji ? 'Nästa fråga' : 'Nästa låt'}</button>
         ${quiz ? '' : '<button type="button" class="btn quiet" data-do="reopen" data-k="reopen">Tillbaka till nivåerna</button>'}
       </div>
-      ${quiz && pulls.length ? '<p class="hint">Rättningen är ett förslag. Klicka för att ändra.</p>' : ''}
+      ${quiz && pulls.length ? '<p class="hint">Rätt svar har fått poäng automatiskt. Klicka på Rätt eller Fel om du vill ändra.</p>' : ''}
       ${ready ? '' : '<p class="hint">Rätta alla svar för att gå vidare.</p>'}`;
   }
 
@@ -202,10 +203,17 @@ export async function startHost(root, kind) {
     return button('right', `Rätt, +${esc(p.points)}`) + button('wrong', 'Fel');
   }
 
+  function renderStandings() {
+    if (!emoji) return;
+    $('standings').hidden = !g.teams.length;
+    setHTML($('standings'), `<h2>Ställning</h2>${standingsHTML(g)}`);
+  }
+
   function renderTeams() {
+    renderStandings();
     setHTML($('teamTools'), g.teams.length ? `<button type="button" class="btn quiet" data-do="edit" data-k="edit">${editing ? 'Klar' : 'Redigera'}</button>` : '');
     if (!g.teams.length) {
-      return setHTML($('teamList'), '<p class="empty">Lägg till lagen här, eller låt dem ansluta med sina mobiler.</p>');
+      return setHTML($('teamList'), `<p class="empty">Lägg till ${emoji ? 'lag eller spelare' : 'lagen'} här, eller låt dem ansluta med sina mobiler.</p>`);
     }
     const places = new Map(G.standings(g).map(t => [t.id, t]));
     const drew = G.currentSong(g).done ? null : pulledTeam(g)?.id;
@@ -222,7 +230,7 @@ export async function startHost(root, kind) {
              <button type="button" class="btn quiet" data-do="remove" data-team="${t.id}" data-k="remove${t.id}">Ta bort</button>
            </div>`
         : blocked === 'emoji' && !phone && !G.currentSong(g).pulls[t.id]
-        ? `<form class="inline" data-answer="${t.id}"><input name="answer" maxlength="${G.ANSWER_MAX}" placeholder="Lagets svar" aria-label="Svar från ${esc(t.name)}" autocomplete="off" required data-k="emoji${g.song}${t.id}"><button class="btn">Lämna in</button></form>`
+        ? `<form class="inline" data-answer="${t.id}"><input name="answer" maxlength="${G.ANSWER_MAX}" placeholder="Skriv svaret" aria-label="Svar från ${esc(t.name)}" autocomplete="off" required data-k="emoji${g.song}${t.id}"><button class="btn">Lämna in</button></form>`
         : `<button type="button" class="btn draw" ${blocked ? 'disabled' : ''} data-do="pull" data-team="${t.id}" data-k="pull${t.id}" aria-label="${label}, ${esc(t.name)}">${label}</button>`;
       return `<li class="card ${t.id === drew ? 'drew' : ''}" ${teamStyle(t)}>
         <div class="cardTop"><span class="name">${esc(t.name)}</span><span class="score">${score}</span></div>
@@ -272,7 +280,7 @@ export async function startHost(root, kind) {
     if (d.do === 'pull') return pull(d.team);
     if (d.do === 'end') return end();
     if (d.do === 'noAnswer' && !confirm('Gå vidare utan svar? Laget får 0 poäng på nivån.')) return;
-    if (d.do === 'finish' && G.isEmoji(G.currentSong(g)) && !G.allAnswered(g) && !confirm('Alla lag har inte svarat. Visa svaret ändå?')) return;
+    if (d.do === 'finish' && G.isEmoji(G.currentSong(g)) && !G.allAnswered(g) && !confirm('Alla har inte svarat. Visa svaret ändå?')) return;
     actions[d.do](d);
     changed();
   });
@@ -310,7 +318,7 @@ export async function startHost(root, kind) {
     e.preventDefault();
     const input = e.target.elements.name;
     const ok = G.addTeam(g, input.value);
-    $('teamError').textContent = ok || !G.cleanName(input.value) ? '' : 'Det finns redan ett lag med det namnet.';
+    $('teamError').textContent = ok || !G.cleanName(input.value) ? '' : 'Namnet används redan.';
     if (!ok) return;
     input.value = '';
     changed();

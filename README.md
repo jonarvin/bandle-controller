@@ -18,7 +18,7 @@ Standardpoängen är 10, 8, 6, 4, 2, och varje lag får dra en gång per låt. B
 
 ## Emojiquiz
 
-Alla lag ser samma emojis och skriver vilken låttitel de visar. När spelledaren klickar **Visa svaret** föreslår sidan en rättning som tål småfel i stavningen, och spelledaren kan ändra den. Rätt svar ger 2 poäng till varje lag som kan det, och det går att ändra under Inställningar.
+Alla lag ser samma emojis och skriver vilken låttitel de visar. När spelledaren klickar **Visa svaret** rättar sidan svaren och delar ut poängen. Rättningen tål småfel i stavningen, och spelledaren kan ändra den. Rätt svar ger 2 poäng till varje lag eller spelare, och det går att ändra under Inställningar.
 
 Frågorna finns i `emoji-songs.js`, en rad per låt. Använda frågor kommer inte igen i samma webbläsare förrän alla har varit med.
 
