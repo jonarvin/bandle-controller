@@ -5,20 +5,24 @@
 
 :root {
   color-scheme: dark;
-  --bg: #0d2b2a;
-  --panel: #143b39;
-  --raised: #1d4c49;
-  --line: #3a6d69;
-  --text: #f1f6f2;
-  --muted: #a9c6c1;
-  --yellow: #ffcf33;
+  --bg: #16181c;
+  --panel: #23262c;
+  --raised: #33373f;
+  --line: #555b66;
+  --text: #f4f5f3;
+  --muted: #b5bac3;
+  --accent: #ffcf33;
   --red: #e23b2e;
   --red-dark: #8f1d14;
   --green: #3fb56b;
-  --ink: #0a1f1e;
-  --team: var(--yellow);
+  --ink: #0d0f12;
+  --team: var(--accent);
   --head: 'Barlow Condensed', 'Arial Narrow', sans-serif;
 }
+
+/* Varje spel har sina egna färger. Gäller hela sidan, eller spelets kort på startsidan. */
+[data-game=bandle] { --bg: #0d2b2a; --panel: #143b39; --raised: #1d4c49; --line: #3a6d69; --muted: #a9c6c1; --ink: #0a1f1e; }
+[data-game=emoji] { --bg: #232a6b; --panel: #303888; --raised: #414ba6; --line: #6f79cf; --muted: #c5cbf5; --ink: #171c4d; --accent: #ff9ec4; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -29,11 +33,13 @@ h1, h2, h3 { font-family: var(--head); font-weight: 700; line-height: 1.05; text
 h1 { font-size: 2.25rem; }
 h2 { font-size: 1.5rem; }
 h3 { font-size: 1.2rem; margin-bottom: .5rem; }
-a { color: var(--yellow); }
-:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 
+.bar { padding: .75rem max(1.25rem, env(safe-area-inset-left)) .85rem; border-bottom: 8px solid var(--panel); }
 /* Varningsranden från framsidan på ett lok */
-.bar { padding: .75rem max(1.25rem, env(safe-area-inset-left)) .85rem; border-bottom: 8px solid; border-image: repeating-linear-gradient(115deg, var(--yellow) 0 18px, var(--ink) 18px 36px) 8; }
+[data-game=bandle] .bar { border-image: repeating-linear-gradient(115deg, var(--accent) 0 18px, var(--ink) 18px 36px) 8; }
+[data-game=emoji] .bar { border-color: var(--accent); }
 .bar a { font: 700 1.35rem/1 var(--head); color: var(--text); text-decoration: none; }
 main { max-width: 76rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
 
@@ -53,7 +59,7 @@ input::placeholder { color: var(--muted); }
 .btn { font: 600 1.0625rem/1.2 Barlow, sans-serif; display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .55rem 1.1rem; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; text-decoration: none; white-space: nowrap; touch-action: manipulation; }
 .btn:hover:not(:disabled) { border-color: var(--text); }
 .btn:disabled { cursor: default; opacity: .5; }
-.btn.primary { background: var(--yellow); border-color: var(--yellow); color: var(--ink); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--ink); }
 .btn.quiet { background: none; border-color: transparent; color: inherit; text-decoration: underline; text-underline-offset: .2em; }
 
 /* Linjen: en station per nivå */
@@ -67,8 +73,8 @@ button.stop:enabled { cursor: pointer; }
 .passed .dot { color: var(--muted); }
 .stop.pulled .dot { background: var(--team); border-color: var(--team); color: var(--ink); }
 .stop.wrong .dot { background: var(--panel); color: var(--muted); }
-.stop.now .dot { box-shadow: 0 0 0 4px var(--panel), 0 0 0 8px var(--yellow); }
-.player .stop.now .dot { box-shadow: 0 0 0 4px var(--bg), 0 0 0 8px var(--yellow); }
+.stop.now .dot { box-shadow: 0 0 0 4px var(--panel), 0 0 0 8px var(--accent); }
+.player .stop.now .dot { box-shadow: 0 0 0 4px var(--bg), 0 0 0 8px var(--accent); }
 button.stop:enabled:hover .dot { border-color: var(--text); }
 .who { font-size: .9rem; margin-top: .3rem; max-width: 100%; height: 1.45em; padding: 0 .2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -113,7 +119,7 @@ button.stop:enabled:hover .dot { border-color: var(--text); }
 
 .qr { width: 11rem; background: #fff; border-radius: 10px; overflow: hidden; }
 .qr svg { display: block; width: 100%; height: auto; }
-.code { font: 700 2.75rem/1 var(--head); letter-spacing: .12em; margin-right: -.12em; color: var(--yellow); }
+.code { font: 700 2.75rem/1 var(--head); letter-spacing: .12em; margin-right: -.12em; color: var(--accent); }
 .net { font-size: .95rem; color: var(--muted); }
 .net::before { content: ''; display: inline-block; width: .6em; height: .6em; border-radius: 50%; margin-right: .5em; background: var(--green); }
 .net.bad::before { background: var(--red); }
@@ -126,7 +132,7 @@ button.stop:enabled:hover .dot { border-color: var(--text); }
 .settings .hint { font-size: .95rem; }
 .settings .row { margin-top: 1rem; }
 .check { display: flex; gap: .6rem; align-items: flex-start; margin-top: .9rem; cursor: pointer; }
-.check input { width: 1.2rem; height: 1.2rem; margin: .15rem 0 0; flex: none; accent-color: var(--yellow); }
+.check input { width: 1.2rem; height: 1.2rem; margin: .15rem 0 0; flex: none; accent-color: var(--accent); }
 
 /* Laget */
 .player { max-width: 30rem; margin: 0 auto; display: grid; gap: 1rem; }
@@ -141,7 +147,7 @@ button.stop:enabled:hover .dot { border-color: var(--text); }
 
 /* Nödbromsen: handtaget åker ner i sitt hus när man drar */
 .brake { --drop: 0rem; position: relative; display: block; width: 100%; height: 15rem; padding: 0; border: 0; border-radius: 18px; background: var(--ink); overflow: hidden; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-.rod { position: absolute; left: 50%; top: 0; width: 1.4rem; height: calc(3rem + var(--drop)); translate: -50% 0; background: var(--yellow); transition: height .16s ease-out; }
+.rod { position: absolute; left: 50%; top: 0; width: 1.4rem; height: calc(3rem + var(--drop)); translate: -50% 0; background: var(--accent); transition: height .16s ease-out; }
 .handle { position: absolute; inset: 2.25rem 1.5rem auto; height: 6.5rem; display: grid; place-items: center; border-radius: 3.25rem; background: var(--red); box-shadow: 0 .6rem 0 var(--red-dark); color: #fff; font: 700 3.2rem/1 var(--head); translate: 0 var(--drop); transition: translate .16s ease-out; }
 .brake.ready:active, .brake.pending, .brake.mine { --drop: 3.75rem; }
 .brake:disabled { cursor: default; }
@@ -153,15 +159,11 @@ button.stop:enabled:hover .dot { border-color: var(--text); }
 .emoji { display: grid; justify-items: center; gap: .4rem; padding: 1.5rem 1rem; border-radius: 10px; background: var(--ink); color: var(--muted); text-align: center; }
 .emojis { font-size: clamp(3.2rem, 11vw, 6rem); line-height: 1.2; }
 .player .emojis { font-size: 4rem; }
-.stage .solved { margin: .75rem 0 1rem; }
+.stage .emoji { margin: .75rem 0 1rem; }
 .solved .emojis, .player .solved .emojis { font-size: 2.5rem; }
 .emoji .title { font: 700 2.2rem/1.1 var(--head); color: var(--text); text-wrap: balance; }
 #question:empty { display: none; }
 #review { display: grid; gap: .75rem; }
-
-.modes { display: inline-flex; margin: .75rem 0 1rem; padding: .25rem; gap: .25rem; border-radius: 10px; background: var(--ink); }
-.modes button { font: 600 1.0625rem/1.2 Barlow, sans-serif; min-height: 2.75rem; padding: .4rem 1.1rem; border: 0; border-radius: 7px; background: none; color: var(--text); cursor: pointer; }
-.modes button[aria-pressed=true] { background: var(--yellow); color: var(--ink); }
 
 .answerForm { display: grid; gap: .75rem; padding: 1.25rem; border-radius: 18px; background: var(--ink); border: 3px solid var(--team); }
 .answerForm label { font: 700 1.8rem/1.1 var(--head); }
@@ -177,11 +179,15 @@ button.stop:enabled:hover .dot { border-color: var(--text); }
 
 /* Startsidan */
 .start { max-width: 46rem; margin: 1.5rem auto; display: grid; gap: 1.25rem; grid-template-columns: 1fr 1fr; }
-.start section:first-child { grid-column: 1 / -1; margin-bottom: .5rem; }
+.start section:not([data-game]) { grid-column: 1 / -1; }
+.start [data-game] { background: var(--bg); color: var(--text); border-top: 8px solid var(--accent); }
+.start [data-game] h2 { font-size: 2.1rem; }
+.start [data-game] .btn { align-self: end; }
+.gameIcon { font-size: 2.6rem; line-height: 1; }
 .start h1 { font-size: clamp(2.6rem, 9vw, 4.25rem); }
 .lead { font-size: 1.2rem; margin-top: .9rem; max-width: 34rem; }
-.start .panel { display: grid; gap: .9rem; align-content: start; justify-items: start; }
-.start form { width: 100%; }
+.start .panel { display: grid; gap: .9rem; grid-auto-rows: max-content; align-content: start; justify-items: start; }
+.start form { width: 100%; max-width: 24rem; }
 .codeInput { text-transform: uppercase; }
 
 @media (max-width: 800px) {

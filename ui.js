@@ -5,6 +5,17 @@ const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&
 export const esc = value => String(value).replace(/[&<>"']/g, c => ESCAPES[c]);
 const color = team => (/^#[0-9a-f]{6}$/i.test(team?.color) ? team.color : '#f3f3f3');
 export const teamStyle = team => `style="--team:${color(team)}"`;
+export const GAMES = { bandle: 'Bandlebromsen', emoji: 'Emojiquiz' };
+export const roundName = (g, index) => `${g.kind === 'emoji' ? 'Fråga' : 'Låt'} ${index + 1}`;
+
+/** Klär sidan i spelets färger och namn. */
+export function showGame(kind) {
+  if (!Object.hasOwn(GAMES, kind) || document.body.dataset.game === kind) return;
+  document.body.dataset.game = kind;
+  document.title = GAMES[kind];
+  document.getElementById('brand').textContent = GAMES[kind];
+}
+
 export const points = n => `${esc(n)} poäng`;
 
 /** Byter innehåll bara när det ändrats, och behåller fokus och påbörjad text. */

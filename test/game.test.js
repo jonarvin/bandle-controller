@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as G from '../game.js';
 
 function setup(...names) {
-  const g = G.newGame('TEST');
+  const g = G.newGame('bandle', 'TEST');
   names.forEach(n => G.addTeam(g, n, n));
   return g;
 }

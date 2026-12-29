@@ -1,7 +1,7 @@
 // Lagets vy på mobilen. Visar en kopia av spelledarens läge och skickar drag.
 import * as G from './game.js';
 import { connect } from './net.js';
-import { esc, points, setHTML, teamStyle, trackHTML, answerHTML, emojiHTML, solutionHTML, standingsHTML, pulledTeam, store, keepAwake } from './ui.js';
+import { showGame, roundName, esc, points, setHTML, teamStyle, trackHTML, answerHTML, emojiHTML, solutionHTML, standingsHTML, pulledTeam, store, keepAwake } from './ui.js';
 
 const POLL = 4000;        // hör av oss så att spelledaren vet att vi är kvar
 const HOST_SILENT = 10000;
@@ -61,6 +61,7 @@ export function startPlayer(root, code) {
     lastHeard = Date.now();
     if (g && m.g.rev < g.rev) return; // ett äldre läge som kom sent
     g = m.g;
+    showGame(g.kind);
     if (me) {
       const team = G.teamById(g, me.id) ?? (joined ? null : G.teamByName(g, me.name));
       if (team) {
@@ -153,7 +154,7 @@ export function startPlayer(root, code) {
     setHTML($('top'), `
       <div class="head" ${teamStyle(team)}><h1 class="teamName">${esc(team.name)}</h1><button type="button" class="btn quiet" data-switch data-k="switch">Byt lag</button></div>
       ${G.isEmoji(G.currentSong(g)) ? '' : trackHTML(g, false)}
-      <p class="level">Låt ${g.song + 1}<strong>${done ? 'Rättning' : points(worth)}</strong></p>`);
+      <p class="level">${roundName(g, g.song)}<strong>${done ? 'Rättning' : points(worth)}</strong></p>`);
     if (done) return showForm(null);
     if (G.isEmoji(G.currentSong(g))) return renderQuestion(G.currentSong(g));
     setHTML($('question'), '');

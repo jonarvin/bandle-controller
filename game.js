@@ -1,10 +1,10 @@
-// Spelregler. Rena funktioner utan DOM eller nätverk, så att de går att testa.
+// Spelregler för båda spelen: g.kind är 'bandle' eller 'emoji'. Rena funktioner utan DOM eller nätverk, så att de går att testa.
 //
 // En låt = { points: [10, 8, ...], done, pulls: { [nivåindex]: { team, points, answer, result } } }
 // done betyder att nivåerna är spelade och att svaren visas och rättas.
 // answer är null tills laget svarat, och '' om laget inte lämnade något svar.
 //
-// En emojifråga är en låt med kind: 'emoji' och dessutom emojis, hint, title och artist.
+// I emojiquizet är varje fråga en låt med kind: 'emoji' och dessutom emojis, hint, title och artist.
 // Där svarar alla lag, så pulls har lagets id som nyckel i stället för nivån.
 //
 // result är null (inte rättat), 'right' eller 'wrong'. Poängen räknas alltid
@@ -32,8 +32,10 @@ const sameName = (a, b) => a.toLocaleLowerCase('sv') === b.toLocaleLowerCase('sv
 const newSong = points => ({ points: [...points], done: false, pulls: {} });
 export const isEmoji = song => song.kind === 'emoji';
 
-export function newGame(code = randomCode()) {
+/** Ett emojiquiz behöver också en första fråga, se startEmoji. */
+export function newGame(kind, code = randomCode()) {
   return {
+    kind,
     code,
     rev: 1,
     points: [...DEFAULT_POINTS],
@@ -124,7 +126,7 @@ export function answerEmoji(g, teamId, emojis, text) {
 export const allAnswered = g => g.teams.length > 0 && g.teams.every(t => hasPulled(currentSong(g), t.id));
 export const isUntouched = song => !song.done && !Object.keys(song.pulls).length;
 
-/** Startar en ny låt, eller byter ut den sista om ingen hunnit göra något i den. */
+/** Startar en ny låt eller fråga, eller byter ut den sista om ingen hunnit göra något i den. */
 function startRound(g, round) {
   const last = g.songs.at(-1);
   if (isUntouched(last)) g.songs.pop();
@@ -174,9 +176,17 @@ export function publicView(g) {
   };
 }
 
-/** Lagar ett sparat spel från innan lagen skrev svar. */
+/** Lagar sparade Bandle-spel från innan lagen skrev svar och från när emojifrågor låg i samma spel. */
 export function upgrade(g) {
   g.emojiPoints ??= DEFAULT_EMOJI_POINTS;
+  if (!g.kind) {
+    g.kind = 'bandle';
+    if (g.songs.some(s => isEmoji(s) && !s.done)) {
+      g.songs = [...g.songs.filter(s => !isEmoji(s) || s.done), newSong(g.points)];
+      g.song = g.songs.length - 1;
+      g.level = 0;
+    }
+  }
   g.songs.forEach((s, i) => {
     s.done ??= i !== g.song;
     for (const p of Object.values(s.pulls)) if (p.answer === undefined) p.answer = '';

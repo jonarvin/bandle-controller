@@ -1,23 +1,28 @@
-# Bandlebromsen
+# Låtkampen
 
-Spela Bandle i lag, i På spåret-stil: ett lag kan dra per nivå, och rätt svar ger nivåns poäng.
+Två fristående musikspel för lag. Varje spel har sin egen kod, sina egna lag och sin egen poängställning.
 
-## Så funkar det
+- **Bandlebromsen**: Bandle i På spåret-stil. Ett lag kan dra per nivå, och rätt svar ger nivåns poäng.
+- **Emojiquiz**: lista ut låttiteln bakom emojisarna. Alla lag svarar på varje fråga.
 
-1. Spelledaren öppnar sidan, väljer **Starta nytt spel** och lägger till lagen.
+Lagen går med på samma sätt i båda, och mobilen visar rätt spel utifrån koden.
+
+## Bandlebromsen
+
+1. Spelledaren öppnar sidan, väljer **Starta nytt spel** under Bandlebromsen och lägger till lagen.
 2. Lagen skannar QR-koden eller skriver koden, och väljer sitt lag. Lag utan mobil går också bra: spelledaren kan dra åt dem.
 3. Första laget som drar låser nivån för alla andra och skriver sitt svar på mobilen. Svaret går inte att ändra, och nästa nivå öppnas först när det är inlämnat.
 4. Efter sista nivån, eller när alla lag har dragit, klickar spelledaren **Rätta låten**. Först då visas svaren, och spelledaren klickar **Rätt** eller **Fel** på vart och ett. Rättningen går att ändra i efterhand.
 
-### Emojiquiz
+Standardpoängen är 10, 8, 6, 4, 2, och varje lag får dra en gång per låt. Båda går att ändra under Inställningar.
 
-Innan någon dragit i en låt, eller när den är rättad, kan spelledaren byta till **Emojiquiz**. Alla lag ser samma emojis och skriver vilken låttitel de visar. När spelledaren klickar **Visa svaret** föreslår sidan en rättning som tål småfel i stavningen, och spelledaren kan ändra den. Rätt svar ger 2 poäng till varje lag som kan det. Poängen räknas ihop med Bandle.
+## Emojiquiz
+
+Alla lag ser samma emojis och skriver vilken låttitel de visar. När spelledaren klickar **Visa svaret** föreslår sidan en rättning som tål småfel i stavningen, och spelledaren kan ändra den. Rätt svar ger 2 poäng till varje lag som kan det, och det går att ändra under Inställningar.
 
 Frågorna finns i `emoji-songs.js`, en rad per låt. Använda frågor kommer inte igen i samma webbläsare förrän alla har varit med.
 
-### Inställningar
-
-I Bandle är standardpoängen 10, 8, 6, 4, 2, och varje lag får dra en gång per låt. Poängen, även för emojiquizet, går att ändra under Inställningar.
+## Bra att veta
 
 Spelledarens flik måste vara öppen under spelet, eftersom den avgör vem som drog först. Den får ligga i bakgrunden medan Bandle spelas i en annan flik. Spelet sparas i webbläsaren och överlever en omladdning.
 

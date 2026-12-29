@@ -1,23 +1,32 @@
 import { startHost, savedGame } from './host.js';
 import { startPlayer } from './player.js';
-import { esc } from './ui.js';
+import { GAMES, esc } from './ui.js';
 
 const root = document.getElementById('app');
 
 function route() {
   const code = location.hash.match(/^#spel=([a-z]{4})$/i)?.[1].toUpperCase();
   if (code) return startPlayer(root, code);
-  if (location.hash === '#styr') return startHost(root);
+  if (location.hash === '#emoji') return startHost(root, 'emoji');
+  if (location.hash === '#bandle' || location.hash === '#styr') return startHost(root, 'bandle');
   startPage();
 }
 
 function startPage() {
-  const saved = savedGame();
+  const card = (kind, icon, text) => {
+    const saved = savedGame(kind);
+    return `<section class="panel" data-game="${kind}">
+        <p class="gameIcon" aria-hidden="true">${icon}</p>
+        <h2>${GAMES[kind]}</h2>
+        <p>${text}</p>
+        <a class="btn primary" href="#${kind}">${saved ? `Fortsätt spel ${esc(saved.code)}` : 'Starta nytt spel'}</a>
+      </section>`;
+  };
   root.innerHTML = `
     <div class="start">
       <section>
-        <h1>Vem drar i bromsen först?</h1>
-        <p class="lead">Spela Bandle och emojiquiz i lag. I Bandle kan ett lag dra per nivå, och ju tidigare ni drar desto mer är svaret värt.</p>
+        <h1>Två musikspel för lag</h1>
+        <p class="lead">En styr spelet från datorn, och lagen svarar på mobilen.</p>
       </section>
       <section class="panel">
         <h2>Gå med i ett spel</h2>
@@ -26,11 +35,8 @@ function startPage() {
           <button class="btn primary">Gå med</button>
         </form>
       </section>
-      <section class="panel">
-        <h2>Styr ett spel</h2>
-        <p>Registrera lagen, byt nivå och rätta svaren. Gör det helst på en dator.</p>
-        <a class="btn ${saved ? 'primary' : ''}" href="#styr">${saved ? `Fortsätt spel ${esc(saved.code)}` : 'Starta nytt spel'}</a>
-      </section>
+      ${card('bandle', '🚨', 'Lyssna på Bandle och dra i bromsen. Ett lag kan dra per nivå, och ju tidigare ni drar desto mer är svaret värt.')}
+      ${card('emoji', '💃👑', 'Lista ut låttiteln bakom emojisarna. Alla lag svarar på varje fråga.')}
     </div>`;
   root.querySelector('#join').addEventListener('submit', e => {
     e.preventDefault();

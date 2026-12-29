@@ -1,32 +1,37 @@
-// Spelledarens vy. Den här fliken äger spelet: alla drag avgörs här, i den
+// Spelledarens vy, för båda spelen. Den här fliken äger spelet: alla drag avgörs här, i den
 // ordning de kommer in, och lagens mobiler får en kopia av läget.
 import * as G from './game.js';
 import { connect } from './net.js';
-import { esc, points, setHTML, teamStyle, trackHTML, answerHTML, emojiHTML, solutionHTML, pulledTeam, store, keepAwake } from './ui.js';
+import { GAMES, showGame, roundName, esc, points, setHTML, teamStyle, trackHTML, answerHTML, emojiHTML, solutionHTML, pulledTeam, store, keepAwake } from './ui.js';
 import { brakeSound, unlockSound } from './sound.js';
 import { pickQuestion } from './emoji-songs.js';
 import { qrcode } from './vendor/qrcode.js';
 
-const KEY = 'bandle-controller.game';
+const KEYS = { bandle: 'bandle-controller.game', emoji: 'bandle-controller.emojiGame' };
 const USED_KEY = 'bandle-controller.usedEmojis'; // sparas mellan spelen så att frågor inte kommer igen
 const MAX_TEAMS = 20;
 const PHONE_TIMEOUT = 12000;
-const TITLE = document.title;
 
-export function savedGame() {
-  const g = store.get(KEY);
+export function savedGame(kind) {
+  const g = store.get(KEYS[kind]);
   return g && G.upgrade(g);
 }
 
-export async function startHost(root) {
+export async function startHost(root, kind) {
+  showGame(kind);
+  const emoji = kind === 'emoji';
   // Två flikar med samma spel skulle ge varsitt svar på vem som drog först.
-  if (navigator.locks && !(await holdLock())) {
+  if (navigator.locks && !(await holdLock(kind))) {
     root.innerHTML = `<section class="center"><h1>Spelet är redan öppet</h1>
       <p>Du styr det i en annan flik. Stäng den och ladda om om du vill fortsätta här.</p></section>`;
     return;
   }
 
-  let g = savedGame() ?? G.newGame();
+  let g = savedGame(kind);
+  if (!g) {
+    g = G.newGame(kind);
+    if (emoji) nextQuestion();
+  }
   let editing = false;
   let muted = store.get('bandle-controller.muted') === true;
   const phones = new Map(); // lagets id -> när en mobil senast hördes
@@ -55,18 +60,17 @@ export async function startHost(root) {
       </section>
       <details class="settings panel">
         <summary>Inställningar</summary>
-        <form id="points">
+        ${emoji ? `<form id="emojiPoints">
+          <label for="emojiInput">Poäng per rätt svar</label>
+          <div class="inline"><input id="emojiInput" name="points" type="number" min="0" max="999" required value="${esc(g.emojiPoints)}"><button class="btn">Spara</button></div>
+          <p class="hint" id="emojiHint" role="status"></p>
+        </form>` : `<form id="points">
           <label for="pointsInput">Poäng per nivå</label>
           <div class="inline"><input id="pointsInput" name="points" inputmode="text" autocomplete="off" value="${esc(g.points.join(', '))}"><button class="btn">Spara</button></div>
           <p class="hint" id="pointsHint">En siffra per nivå. Har någon redan dragit gäller ändringen från nästa låt.</p>
         </form>
-        <form id="emojiPoints">
-          <label for="emojiInput">Poäng per emojifråga</label>
-          <div class="inline"><input id="emojiInput" name="points" type="number" min="0" max="999" required value="${esc(g.emojiPoints)}"><button class="btn">Spara</button></div>
-          <p class="hint" id="emojiHint" role="status"></p>
-        </form>
         <label class="check"><input type="checkbox" id="once" ${g.oncePerSong ? 'checked' : ''}> Varje lag får bara dra en gång per låt</label>
-        <label class="check"><input type="checkbox" id="sound" ${muted ? '' : 'checked'}> Spela tågljud när någon drar</label>
+        <label class="check"><input type="checkbox" id="sound" ${muted ? '' : 'checked'}> Spela tågljud när någon drar</label>`}
         <div class="row"><button type="button" class="btn" data-do="restart">Nollställ poängen</button><button type="button" class="btn" data-do="end">Avsluta spelet</button></div>
       </details>
       </aside>
@@ -78,7 +82,7 @@ export async function startHost(root) {
 
   function changed() {
     g.rev++;
-    store.set(KEY, g);
+    store.set(KEYS[kind], g);
     broadcast();
     render();
   }
@@ -109,27 +113,20 @@ export async function startHost(root) {
     renderStage();
     renderTeams();
     const team = pulledTeam(g);
-    document.title = team && G.awaitingAnswer(g) && !G.currentSong(g).done ? `🚨 ${team.name} drog!` : TITLE;
+    document.title = team && G.awaitingAnswer(g) && !G.currentSong(g).done ? `🚨 ${team.name} drog!` : GAMES[kind];
   }
 
   function renderStage() {
     const song = G.currentSong(g);
     setHTML($('stage'), `
       <div class="head">
-        <h1>Låt ${g.song + 1}</h1>
+        <h1>${roundName(g, g.song)}</h1>
         <span class="row">
-          ${g.song > 0 && !G.awaitingAnswer(g) ? `<button type="button" class="btn quiet" data-do="song" data-song="${g.song - 1}" data-k="prevSong">Låt ${g.song}</button>` : ''}
-          <span class="count">${song.done ? 'Rättning' : G.isEmoji(song) ? 'Emojiquiz' : `Nivå ${g.level + 1} av ${song.points.length}`}</span>
+          ${g.song > 0 && !G.awaitingAnswer(g) ? `<button type="button" class="btn quiet" data-do="song" data-song="${g.song - 1}" data-k="prevSong">${roundName(g, g.song - 1)}</button>` : ''}
+          <span class="count">${song.done ? 'Rättning' : emoji ? `${points(song.points[0])} för rätt svar` : `Nivå ${g.level + 1} av ${song.points.length}`}</span>
         </span>
       </div>
-      ${G.isUntouched(song) && g.song === g.songs.length - 1 ? modesHTML(song) : ''}
       ${song.done ? reviewHTML(song) : G.isEmoji(song) ? questionHTML(song) : levelHTML(song)}`);
-  }
-
-  /** Val av spel, bara innan någon gjort något i låten. */
-  function modesHTML(song) {
-    const mode = (kind, text) => `<button type="button" aria-pressed="${G.isEmoji(song) === (kind === 'emoji')}" data-do="${kind}" data-k="mode-${kind}">${text}</button>`;
-    return `<div class="modes" role="group" aria-label="Välj spel">${mode('bandle', 'Bandle')}${mode('emoji', 'Emojiquiz')}</div>`;
   }
 
   function questionHTML(song) {
@@ -140,7 +137,7 @@ export async function startHost(root) {
       <div class="row next">
         <button type="button" class="btn ${everyone ? 'primary' : ''}" data-do="finish" data-k="finish">Visa svaret</button>
         ${count ? '' : '<button type="button" class="btn quiet" data-do="skip" data-k="skip">Byt fråga</button>'}
-        <span class="count">${count} av ${g.teams.length} lag har svarat, ${points(song.points[0])} för rätt svar</span>
+        <span class="count">${count} av ${g.teams.length} lag har svarat</span>
       </div>`;
   }
 
@@ -181,22 +178,21 @@ export async function startHost(root) {
   function reviewHTML(song) {
     const pulls = Object.entries(song.pulls);
     const ready = G.allJudged(song);
-    const emoji = G.isEmoji(song);
     const newest = g.song === g.songs.length - 1;
-    const none = emoji ? 'Inget lag svarade.' : 'Inget lag drog i den här låten.';
+    const quiz = G.isEmoji(song); // gamla Bandle-spel kan ha emojifrågor i sig
+    const none = quiz ? 'Inget lag svarade.' : 'Inget lag drog i den här låten.';
     return `
-      ${emoji ? solutionHTML(song) : ''}
+      ${quiz ? solutionHTML(song) : ''}
       ${pulls.length ? `<ul class="answers">${pulls.map(([level, p]) => `
         <li ${teamStyle(G.teamById(g, p.team))}>
           ${answerHTML(g, p)}
           <span class="row">${judgeButtons(level, p)}</span>
         </li>`).join('')}</ul>` : `<p class="empty">${none}</p>`}
       <div class="row next">
-        <button type="button" class="btn primary" ${ready ? '' : 'disabled'} ${newest ? `data-do="${emoji ? 'emoji' : 'bandle'}"` : `data-do="song" data-song="${g.song + 1}"`} data-k="nextSong">${!newest ? `Låt ${g.song + 2}` : emoji ? 'Nästa emojifråga' : 'Nästa låt'}</button>
-        ${newest ? `<button type="button" class="btn" ${ready ? '' : 'disabled'} data-do="${emoji ? 'bandle' : 'emoji'}" data-k="switch">${emoji ? 'Byt till Bandle' : 'Byt till emojiquiz'}</button>` : ''}
-        ${emoji ? '' : '<button type="button" class="btn quiet" data-do="reopen" data-k="reopen">Tillbaka till nivåerna</button>'}
+        <button type="button" class="btn primary" ${ready ? '' : 'disabled'} ${newest ? 'data-do="nextRound"' : `data-do="song" data-song="${g.song + 1}"`} data-k="nextSong">${!newest ? roundName(g, g.song + 1) : emoji ? 'Nästa fråga' : 'Nästa låt'}</button>
+        ${quiz ? '' : '<button type="button" class="btn quiet" data-do="reopen" data-k="reopen">Tillbaka till nivåerna</button>'}
       </div>
-      ${emoji && pulls.length ? '<p class="hint">Rättningen är ett förslag. Klicka för att ändra.</p>' : ''}
+      ${quiz && pulls.length ? '<p class="hint">Rättningen är ett förslag. Klicka för att ändra.</p>' : ''}
       ${ready ? '' : '<p class="hint">Rätta alla svar för att gå vidare.</p>'}`;
   }
 
@@ -246,8 +242,7 @@ export async function startHost(root) {
   const actions = {
     level: d => G.gotoLevel(g, Number(d.level)),
     song: d => G.gotoSong(g, Number(d.song)),
-    bandle: () => { if (G.isEmoji(G.currentSong(g)) || !G.isUntouched(G.currentSong(g))) G.startBandle(g); },
-    emoji: () => { if (!G.isEmoji(G.currentSong(g)) || !G.isUntouched(G.currentSong(g))) nextQuestion(); },
+    nextRound: () => { if (emoji) nextQuestion(); else G.startBandle(g); },
     skip: () => { if (G.isUntouched(G.currentSong(g))) nextQuestion(); },
     judge: d => G.judge(g, d.level, d.result),
     noAnswer: () => G.answer(g, G.currentPull(g)?.team, g.song, g.level, ''),
@@ -262,7 +257,11 @@ export async function startHost(root) {
       G.removeTeam(g, d.team);
       if (!g.teams.length) editing = false;
     },
-    restart: () => { if (confirm('Nollställa alla poäng och börja om från låt 1? Lagen är kvar.')) G.restart(g); },
+    restart: () => {
+      if (!confirm('Nollställa alla poäng och börja om från början? Lagen är kvar.')) return;
+      G.restart(g);
+      if (emoji) nextQuestion();
+    },
   };
 
   root.addEventListener('click', e => {
@@ -303,7 +302,7 @@ export async function startHost(root) {
     g.ended = true;
     g.rev++;
     broadcast();
-    store.remove(KEY);
+    store.remove(KEYS[kind]);
     setTimeout(() => { location.hash = ''; location.reload(); }, 400); // hinn skicka slutställningen
   }
 
@@ -326,7 +325,7 @@ export async function startHost(root) {
     changed();
   });
 
-  $('points').addEventListener('submit', e => {
+  $('points')?.addEventListener('submit', e => {
     e.preventDefault();
     const parsed = G.parsePoints(e.target.elements.points.value);
     $('pointsHint').classList.toggle('error', !parsed);
@@ -336,27 +335,27 @@ export async function startHost(root) {
     changed();
   });
 
-  $('emojiPoints').addEventListener('submit', e => {
+  $('emojiPoints')?.addEventListener('submit', e => {
     e.preventDefault();
     G.setEmojiPoints(g, Number(e.target.elements.points.value));
     $('emojiHint').textContent = 'Sparat. Har någon redan svarat gäller det från nästa fråga.';
     changed();
   });
 
-  $('once').addEventListener('change', e => { g.oncePerSong = e.target.checked; changed(); });
-  $('sound').addEventListener('change', e => { muted = !e.target.checked; store.set('bandle-controller.muted', muted); });
+  $('once')?.addEventListener('change', e => { g.oncePerSong = e.target.checked; changed(); });
+  $('sound')?.addEventListener('change', e => { muted = !e.target.checked; store.set('bandle-controller.muted', muted); });
 
   setInterval(renderTeams, 4000); // märker när en mobil försvunnit
   keepAwake();
-  store.set(KEY, g);
+  store.set(KEYS[kind], g);
   renderNet(false);
   render();
 }
 
 /** Tar låset för spelet och håller det tills fliken stängs. */
-function holdLock() {
+function holdLock(kind) {
   return new Promise(resolve => {
-    navigator.locks.request('bandle-controller-host', { ifAvailable: true }, lock => {
+    navigator.locks.request(`bandle-controller-host-${kind}`, { ifAvailable: true }, lock => {
       resolve(Boolean(lock));
       return lock ? new Promise(() => {}) : undefined;
     });
