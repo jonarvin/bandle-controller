@@ -17,7 +17,7 @@ function startPage() {
     <div class="start">
       <section>
         <h1>Vem drar i bromsen först?</h1>
-        <p class="lead">Spela Bandle i lag. Ett lag kan dra per nivå och skriver då sitt svar. Ju tidigare ni drar, desto mer är det värt.</p>
+        <p class="lead">Spela Bandle och emojiquiz i lag. I Bandle kan ett lag dra per nivå, och ju tidigare ni drar desto mer är svaret värt.</p>
       </section>
       <section class="panel">
         <h2>Gå med i ett spel</h2>

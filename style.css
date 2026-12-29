@@ -121,6 +121,8 @@ button.stop:enabled:hover .dot { border-color: var(--text); }
 .settings summary { font: 700 1.3rem/1.2 var(--head); cursor: pointer; }
 .settings[open] summary { margin-bottom: 1rem; }
 .settings form { display: grid; gap: .4rem; }
+.settings form + form { margin-top: 1rem; }
+.settings .hint:empty { display: none; }
 .settings .hint { font-size: .95rem; }
 .settings .row { margin-top: 1rem; }
 .check { display: flex; gap: .6rem; align-items: flex-start; margin-top: .9rem; cursor: pointer; }
@@ -147,6 +149,19 @@ button.stop:enabled:hover .dot { border-color: var(--text); }
 .brake.locked .rod { background: var(--line); }
 .brake.locked .handle { background: var(--raised); box-shadow: 0 .6rem 0 var(--panel); color: var(--muted); }
 .message { min-height: 1.6em; text-align: center; font-size: 1.2rem; font-weight: 600; }
+
+.emoji { display: grid; justify-items: center; gap: .4rem; padding: 1.5rem 1rem; border-radius: 10px; background: var(--ink); color: var(--muted); text-align: center; }
+.emojis { font-size: clamp(3.2rem, 11vw, 6rem); line-height: 1.2; }
+.player .emojis { font-size: 4rem; }
+.stage .solved { margin: .75rem 0 1rem; }
+.solved .emojis, .player .solved .emojis { font-size: 2.5rem; }
+.emoji .title { font: 700 2.2rem/1.1 var(--head); color: var(--text); text-wrap: balance; }
+#question:empty { display: none; }
+#review { display: grid; gap: .75rem; }
+
+.modes { display: inline-flex; margin: .75rem 0 1rem; padding: .25rem; gap: .25rem; border-radius: 10px; background: var(--ink); }
+.modes button { font: 600 1.0625rem/1.2 Barlow, sans-serif; min-height: 2.75rem; padding: .4rem 1.1rem; border: 0; border-radius: 7px; background: none; color: var(--text); cursor: pointer; }
+.modes button[aria-pressed=true] { background: var(--yellow); color: var(--ink); }
 
 .answerForm { display: grid; gap: .75rem; padding: 1.25rem; border-radius: 18px; background: var(--ink); border: 3px solid var(--team); }
 .answerForm label { font: 700 1.8rem/1.1 var(--head); }

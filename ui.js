@@ -13,13 +13,12 @@ export function setHTML(el, html) {
   el.lastHTML = html;
   const active = el.contains(document.activeElement) ? document.activeElement : null;
   const key = active?.dataset.k;
-  const typed = active?.tagName === 'INPUT' ? active.value : null;
+  const typed = [...el.querySelectorAll('input[data-k]')].filter(i => i.value !== i.defaultValue).map(i => [i.dataset.k, i.value]);
   el.innerHTML = html;
+  const find = k => el.querySelector(`[data-k="${CSS.escape(k)}"]`);
+  for (const [k, value] of typed) if (find(k)) find(k).value = value;
   if (!key) return;
-  const again = el.querySelector(`[data-k="${CSS.escape(key)}"]`);
-  if (!again) return;
-  if (typed !== null) again.value = typed;
-  again.focus({ preventScroll: true });
+  find(key)?.focus({ preventScroll: true });
 }
 
 /** Linjen med en station per nivå. Klickbar hos spelledaren. */
@@ -45,6 +44,12 @@ export function answerHTML(g, p) {
   return `<div class="answer"><p class="meta"><span class="name">${esc(teamById(g, p.team)?.name ?? '')}</span>, ${points(p.points)}</p>
     <p class="text ${p.answer ? '' : 'none'}">${esc(p.answer || 'Inget svar')}</p></div>`;
 }
+
+export const emojiHTML = song => `<div class="emoji"><p class="emojis">${esc(song.emojis)}</p><p>${esc(song.hint)}</p></div>`;
+
+/** Rätt svar på en emojifråga, bara när låten rättas. */
+export const solutionHTML = song => `<div class="emoji solved"><p class="emojis">${esc(song.emojis)}</p>
+  <p class="title">${esc(song.title)}</p><p>${esc(song.artist)}</p></div>`;
 
 export function standingsHTML(g, mine) {
   const rows = standings(g).map(t => `

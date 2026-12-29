@@ -1,7 +1,7 @@
 // Lagets vy på mobilen. Visar en kopia av spelledarens läge och skickar drag.
 import * as G from './game.js';
 import { connect } from './net.js';
-import { esc, points, setHTML, teamStyle, trackHTML, answerHTML, standingsHTML, pulledTeam, store, keepAwake } from './ui.js';
+import { esc, points, setHTML, teamStyle, trackHTML, answerHTML, emojiHTML, solutionHTML, standingsHTML, pulledTeam, store, keepAwake } from './ui.js';
 
 const POLL = 4000;        // hör av oss så att spelledaren vet att vi är kvar
 const HOST_SILENT = 10000;
@@ -15,7 +15,8 @@ export function startPlayer(root, code) {
   let me = store.get(key);   // { id, name }
   let joined = false;        // har spelledaren bekräftat laget?
   let pending = null;        // { id, song, level, since }
-  let sent = store.get(answerKey); // { song, level, text }, lagets senaste svar
+  let sent = store.get(answerKey); // lagets senaste svar: { song, level, text } eller { song, emojis, text }
+  let formFor = null;                // vilken fråga svarsrutan gäller
   let notice = '';
   let lastHeard = 0;
 
@@ -32,6 +33,7 @@ export function startPlayer(root, code) {
         </form>
       </section>
       <section id="play" hidden>
+        <div id="question"></div>
         <button type="button" id="brake" class="brake"><span class="rod"></span><span class="handle"></span></button>
         <form id="answer" class="answerForm" hidden>
           <label for="answerInput">Vilken låt är det?</label>
@@ -71,7 +73,7 @@ export function startPlayer(root, code) {
         store.remove(key);
       }
     }
-    if (sent && g.songs[sent.song]?.pulls[sent.level]?.team !== me?.id) forgetAnswer(); // draget ångrades
+    if (sent && !stillCounts(sent)) forgetAnswer();
     if (pending) {
       const moved = pending.song !== g.song || pending.level !== g.level || G.currentSong(g).done;
       const winner = pulledTeam(g);
@@ -91,9 +93,32 @@ export function startPlayer(root, code) {
     store.remove(answerKey);
   }
 
+  /** Falskt om draget ångrades eller om svaret inte hann fram till emojifrågan. */
+  function stillCounts({ song, level, emojis }) {
+    const round = g.songs[song];
+    if (!round || !me || round.emojis !== emojis) return false;
+    if (G.isEmoji(round)) return !round.done || Boolean(round.pulls[me.id]);
+    return round.pulls[level]?.team === me.id;
+  }
+
   /** Skickar svaret igen tills spelledaren har det. */
   function sendAnswer() {
-    if (sent && me && g?.songs[sent.song]?.pulls[sent.level]?.answer === null) net.send({ t: 'answer', team: me.id, ...sent });
+    const round = sent && me && g?.songs[sent.song];
+    if (!round) return;
+    if (G.isEmoji(round)) {
+      if (!round.done && !round.pulls[me.id]) net.send({ t: 'emoji', team: me.id, ...sent });
+    } else if (round.pulls[sent.level]?.answer === null) {
+      net.send({ t: 'answer', team: me.id, ...sent });
+    }
+  }
+
+  /** Visar svarsrutan för en viss fråga, eller döljer den med null. */
+  function showForm(question) {
+    if (formFor === question) return;
+    formFor = question;
+    $('answer').hidden = !question;
+    $('answer').reset();
+    if (question) $('answerInput').focus();
   }
 
   function pull() {
@@ -127,9 +152,11 @@ export function startPlayer(root, code) {
     const worth = G.currentSong(g).points[g.level];
     setHTML($('top'), `
       <div class="head" ${teamStyle(team)}><h1 class="teamName">${esc(team.name)}</h1><button type="button" class="btn quiet" data-switch data-k="switch">Byt lag</button></div>
-      ${trackHTML(g, false)}
+      ${G.isEmoji(G.currentSong(g)) ? '' : trackHTML(g, false)}
       <p class="level">Låt ${g.song + 1}<strong>${done ? 'Rättning' : points(worth)}</strong></p>`);
-    if (done) return;
+    if (done) return showForm(null);
+    if (G.isEmoji(G.currentSong(g))) return renderQuestion(G.currentSong(g));
+    setHTML($('question'), '');
 
     const winner = pulledTeam(g);
     const reason = G.blockedReason(g, me.id);
@@ -154,12 +181,7 @@ export function startPlayer(root, code) {
       label = 'Drar…';
       message = '';
     }
-    const form = $('answer');
-    if (form.hidden === mustAnswer) {
-      form.hidden = !mustAnswer;
-      form.reset();
-      if (mustAnswer) $('answerInput').focus();
-    }
+    showForm(mustAnswer ? `${g.song}-${g.level}` : null);
     const brake = $('brake');
     brake.hidden = mustAnswer;
     brake.className = `brake ${state}`;
@@ -169,11 +191,22 @@ export function startPlayer(root, code) {
     $('message').textContent = message;
   }
 
+  function renderQuestion(song) {
+    const arrived = Boolean(song.pulls[me.id]);
+    const mine = sent?.song === g.song ? sent.text : null;
+    setHTML($('question'), emojiHTML(song));
+    $('brake').hidden = true;
+    showForm(arrived || mine ? null : song.emojis);
+    $('message').textContent = arrived ? (mine ? `Ert svar: ${mine}` : 'Svaret är inlämnat') : mine ? 'Skickar svaret…' : '';
+  }
+
   function reviewHTML() {
-    const pulls = Object.values(G.currentSong(g).pulls);
-    if (!pulls.length) return '<p class="empty">Inget lag drog i den här låten.</p>';
+    const song = G.currentSong(g);
+    const pulls = Object.values(song.pulls);
+    const solution = G.isEmoji(song) ? solutionHTML(song) : '';
+    if (!pulls.length) return `${solution}<p class="empty">${solution ? 'Inget lag svarade.' : 'Inget lag drog i den här låten.'}</p>`;
     const verdict = { right: 'Rätt', wrong: 'Fel' };
-    return `<ul class="answers">${pulls.map(p => `<li ${teamStyle(G.teamById(g, p.team))}>${answerHTML(g, p)}
+    return `${solution}<ul class="answers">${pulls.map(p => `<li ${teamStyle(G.teamById(g, p.team))}>${answerHTML(g, p)}
       ${verdict[p.result] ? `<span class="verdict ${p.result}">${verdict[p.result]}</span>` : ''}</li>`).join('')}</ul>`;
   }
 
@@ -181,7 +214,8 @@ export function startPlayer(root, code) {
     e.preventDefault();
     const text = e.target.elements.answer.value.trim();
     if (!text) return;
-    sent = { song: g.song, level: g.level, text };
+    const song = G.currentSong(g);
+    sent = G.isEmoji(song) ? { song: g.song, emojis: song.emojis, text } : { song: g.song, level: g.level, text };
     store.set(answerKey, sent);
     document.activeElement?.blur();
     sendAnswer();

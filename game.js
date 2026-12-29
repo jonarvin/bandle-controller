@@ -3,10 +3,17 @@
 // En låt = { points: [10, 8, ...], done, pulls: { [nivåindex]: { team, points, answer, result } } }
 // done betyder att nivåerna är spelade och att svaren visas och rättas.
 // answer är null tills laget svarat, och '' om laget inte lämnade något svar.
+//
+// En emojifråga är en låt med kind: 'emoji' och dessutom emojis, hint, title och artist.
+// Där svarar alla lag, så pulls har lagets id som nyckel i stället för nivån.
+//
 // result är null (inte rättat), 'right' eller 'wrong'. Poängen räknas alltid
 // fram ur dragen, så en ändrad rättning slår igenom direkt.
 
+import { isRight } from './emoji-songs.js';
+
 export const DEFAULT_POINTS = [10, 8, 6, 4, 2];
+export const DEFAULT_EMOJI_POINTS = 2;
 export const COLORS = ['#ffcf33', '#5cc8ff', '#ff8fb1', '#8ee07a', '#ff9d4d', '#c3a6ff', '#4fe0c5', '#f3f3f3'];
 const CODE_LETTERS = 'BCDFGHJKLMNPRSTVWXZ';
 const NAME_MAX = 24;
@@ -23,12 +30,14 @@ export const cleanName = name => clean(name, NAME_MAX);
 const sameName = (a, b) => a.toLocaleLowerCase('sv') === b.toLocaleLowerCase('sv');
 
 const newSong = points => ({ points: [...points], done: false, pulls: {} });
+export const isEmoji = song => song.kind === 'emoji';
 
 export function newGame(code = randomCode()) {
   return {
     code,
     rev: 1,
     points: [...DEFAULT_POINTS],
+    emojiPoints: DEFAULT_EMOJI_POINTS,
     oncePerSong: true,
     teams: [],
     songs: [newSong(DEFAULT_POINTS)],
@@ -76,10 +85,11 @@ export function adjustScore(g, id, delta) {
 
 const hasPulled = (song, teamId) => Object.values(song.pulls).some(p => p.team === teamId);
 
-/** Varför laget inte får dra just nu: 'done', 'taken', 'used', 'unknown' eller null om det får dra. */
+/** Varför laget inte får dra just nu: 'done', 'emoji', 'taken', 'used', 'unknown' eller null om det får dra. */
 export function blockedReason(g, teamId) {
   if (!teamById(g, teamId)) return 'unknown';
   if (currentSong(g).done) return 'done';
+  if (isEmoji(currentSong(g))) return 'emoji';
   if (currentPull(g)) return 'taken';
   if (g.oncePerSong && hasPulled(currentSong(g), teamId)) return 'used';
   return null;
@@ -95,16 +105,45 @@ export function pull(g, teamId, song = g.song, level = g.level) {
 /** Lämnar lagets svar. Det går inte att ändra, annars kunde man vänta in fler instrument. */
 export function answer(g, teamId, song, level, text) {
   if (!Number.isInteger(song) || !Number.isInteger(level)) return false;
+  if (g.songs[song] && isEmoji(g.songs[song])) return false;
   const p = g.songs[song]?.pulls[level];
   if (!p || p.team !== teamId || p.answer !== null) return false;
   p.answer = clean(text, ANSWER_MAX);
   return true;
 }
 
+/** Svar på en emojifråga. emojis är frågan laget såg, så att ett sent svar inte hamnar på nästa. */
+export function answerEmoji(g, teamId, emojis, text) {
+  const song = currentSong(g);
+  text = clean(text, ANSWER_MAX);
+  if (!isEmoji(song) || song.done || song.emojis !== emojis || !text || !teamById(g, teamId) || hasPulled(song, teamId)) return false;
+  song.pulls[teamId] = { team: teamId, points: song.points[0], answer: text, result: null };
+  return true;
+}
+
+export const allAnswered = g => g.teams.length > 0 && g.teams.every(t => hasPulled(currentSong(g), t.id));
+export const isUntouched = song => !song.done && !Object.keys(song.pulls).length;
+
+/** Startar en ny låt, eller byter ut den sista om ingen hunnit göra något i den. */
+function startRound(g, round) {
+  const last = g.songs.at(-1);
+  if (isUntouched(last)) g.songs.pop();
+  else if (!last.done || !allJudged(last)) return false;
+  g.songs.push(round);
+  g.song = g.songs.length - 1;
+  g.level = 0;
+  return true;
+}
+
+export const startBandle = g => startRound(g, newSong(g.points));
+export const startEmoji = (g, { emojis, hint, title, artist }) =>
+  startRound(g, { ...newSong([g.emojiPoints]), kind: 'emoji', emojis, hint, title, artist });
+
 /** Låten kan rättas efter sista nivån, eller tidigare om inget lag har något drag kvar. */
 export function canFinish(g) {
   const song = currentSong(g);
   if (song.done || awaitingAnswer(g)) return false;
+  if (isEmoji(song)) return true;
   const allPulled = g.oncePerSong && g.teams.length > 0 && g.teams.every(t => hasPulled(song, t.id));
   return allPulled || g.level === song.points.length - 1;
 }
@@ -113,7 +152,10 @@ export function finishSong(g) {
   if (!canFinish(g)) return;
   const song = currentSong(g);
   song.done = true;
-  for (const p of Object.values(song.pulls)) if (!p.answer) p.result = 'wrong';
+  for (const p of Object.values(song.pulls)) {
+    if (isEmoji(song)) p.result = isRight(p.answer, song.title, song.artist) ? 'right' : 'wrong';
+    else if (!p.answer) p.result = 'wrong';
+  }
 }
 
 export function reopenSong(g) {
@@ -128,12 +170,13 @@ export function publicView(g) {
   return {
     ...g,
     songs: g.songs.map(s => s.done ? s
-      : { ...s, pulls: Object.fromEntries(Object.entries(s.pulls).map(([level, p]) => [level, hide(p)])) }),
+      : { ...s, title: undefined, artist: undefined, pulls: Object.fromEntries(Object.entries(s.pulls).map(([level, p]) => [level, hide(p)])) }),
   };
 }
 
 /** Lagar ett sparat spel från innan lagen skrev svar. */
 export function upgrade(g) {
+  g.emojiPoints ??= DEFAULT_EMOJI_POINTS;
   g.songs.forEach((s, i) => {
     s.done ??= i !== g.song;
     for (const p of Object.values(s.pulls)) if (p.answer === undefined) p.answer = '';
@@ -160,7 +203,7 @@ export function gotoSong(g, index) {
   if (index === g.songs.length) g.songs.push(newSong(g.points));
   g.song = index;
   const pulled = Object.keys(currentSong(g).pulls).map(Number);
-  g.level = pulled.length ? Math.max(...pulled) : 0;
+  g.level = pulled.length && !isEmoji(currentSong(g)) ? Math.max(...pulled) : 0;
 }
 
 /** Tolkar "10, 8, 6" till [10, 8, 6], eller null om det inte går. */
@@ -175,9 +218,15 @@ export function setPoints(g, points) {
   g.points = [...points];
   const last = g.songs.length - 1;
   const song = g.songs[last];
-  if (Object.keys(song.pulls).length) return;
+  if (isEmoji(song) || !isUntouched(song)) return;
   song.points = [...points];
   if (g.song === last) g.level = Math.min(g.level, points.length - 1);
+}
+
+export function setEmojiPoints(g, points) {
+  g.emojiPoints = points;
+  const song = g.songs.at(-1);
+  if (isEmoji(song) && isUntouched(song)) song.points = [points];
 }
 
 export function score(g, teamId) {

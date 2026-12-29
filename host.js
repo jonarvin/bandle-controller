@@ -2,11 +2,13 @@
 // ordning de kommer in, och lagens mobiler får en kopia av läget.
 import * as G from './game.js';
 import { connect } from './net.js';
-import { esc, points, setHTML, teamStyle, trackHTML, answerHTML, pulledTeam, store, keepAwake } from './ui.js';
+import { esc, points, setHTML, teamStyle, trackHTML, answerHTML, emojiHTML, solutionHTML, pulledTeam, store, keepAwake } from './ui.js';
 import { brakeSound, unlockSound } from './sound.js';
+import { pickQuestion } from './emoji-songs.js';
 import { qrcode } from './vendor/qrcode.js';
 
 const KEY = 'bandle-controller.game';
+const USED_KEY = 'bandle-controller.usedEmojis'; // sparas mellan spelen så att frågor inte kommer igen
 const MAX_TEAMS = 20;
 const PHONE_TIMEOUT = 12000;
 const TITLE = document.title;
@@ -58,6 +60,11 @@ export async function startHost(root) {
           <div class="inline"><input id="pointsInput" name="points" inputmode="text" autocomplete="off" value="${esc(g.points.join(', '))}"><button class="btn">Spara</button></div>
           <p class="hint" id="pointsHint">En siffra per nivå. Har någon redan dragit gäller ändringen från nästa låt.</p>
         </form>
+        <form id="emojiPoints">
+          <label for="emojiInput">Poäng per emojifråga</label>
+          <div class="inline"><input id="emojiInput" name="points" type="number" min="0" max="999" required value="${esc(g.emojiPoints)}"><button class="btn">Spara</button></div>
+          <p class="hint" id="emojiHint" role="status"></p>
+        </form>
         <label class="check"><input type="checkbox" id="once" ${g.oncePerSong ? 'checked' : ''}> Varje lag får bara dra en gång per låt</label>
         <label class="check"><input type="checkbox" id="sound" ${muted ? '' : 'checked'}> Spela tågljud när någon drar</label>
         <div class="row"><button type="button" class="btn" data-do="restart">Nollställ poängen</button><button type="button" class="btn" data-do="end">Avsluta spelet</button></div>
@@ -90,6 +97,7 @@ export async function startHost(root) {
       seenPulls.add(m.id);
       pull(m.team, m.song, m.level);
     }
+    if (m.t === 'emoji' && validTeam && G.answerEmoji(g, m.team, m.emojis, m.text)) return changed();
     if (m.t === 'answer' && validTeam && G.cleanName(m.text) && G.answer(g, m.team, m.song, m.level, m.text)) return changed();
     broadcast(); // allt en mobil skickar besvaras med läget just nu
     renderTeams();
@@ -111,10 +119,29 @@ export async function startHost(root) {
         <h1>Låt ${g.song + 1}</h1>
         <span class="row">
           ${g.song > 0 && !G.awaitingAnswer(g) ? `<button type="button" class="btn quiet" data-do="song" data-song="${g.song - 1}" data-k="prevSong">Låt ${g.song}</button>` : ''}
-          <span class="count">${song.done ? 'Rättning' : `Nivå ${g.level + 1} av ${song.points.length}`}</span>
+          <span class="count">${song.done ? 'Rättning' : G.isEmoji(song) ? 'Emojiquiz' : `Nivå ${g.level + 1} av ${song.points.length}`}</span>
         </span>
       </div>
-      ${song.done ? reviewHTML(song) : levelHTML(song)}`);
+      ${G.isUntouched(song) && g.song === g.songs.length - 1 ? modesHTML(song) : ''}
+      ${song.done ? reviewHTML(song) : G.isEmoji(song) ? questionHTML(song) : levelHTML(song)}`);
+  }
+
+  /** Val av spel, bara innan någon gjort något i låten. */
+  function modesHTML(song) {
+    const mode = (kind, text) => `<button type="button" aria-pressed="${G.isEmoji(song) === (kind === 'emoji')}" data-do="${kind}" data-k="mode-${kind}">${text}</button>`;
+    return `<div class="modes" role="group" aria-label="Välj spel">${mode('bandle', 'Bandle')}${mode('emoji', 'Emojiquiz')}</div>`;
+  }
+
+  function questionHTML(song) {
+    const count = Object.keys(song.pulls).length;
+    const everyone = G.allAnswered(g);
+    return `
+      ${emojiHTML(song)}
+      <div class="row next">
+        <button type="button" class="btn ${everyone ? 'primary' : ''}" data-do="finish" data-k="finish">Visa svaret</button>
+        ${count ? '' : '<button type="button" class="btn quiet" data-do="skip" data-k="skip">Byt fråga</button>'}
+        <span class="count">${count} av ${g.teams.length} lag har svarat, ${points(song.points[0])} för rätt svar</span>
+      </div>`;
   }
 
   function levelHTML(song) {
@@ -154,16 +181,22 @@ export async function startHost(root) {
   function reviewHTML(song) {
     const pulls = Object.entries(song.pulls);
     const ready = G.allJudged(song);
+    const emoji = G.isEmoji(song);
+    const newest = g.song === g.songs.length - 1;
+    const none = emoji ? 'Inget lag svarade.' : 'Inget lag drog i den här låten.';
     return `
+      ${emoji ? solutionHTML(song) : ''}
       ${pulls.length ? `<ul class="answers">${pulls.map(([level, p]) => `
         <li ${teamStyle(G.teamById(g, p.team))}>
           ${answerHTML(g, p)}
           <span class="row">${judgeButtons(level, p)}</span>
-        </li>`).join('')}</ul>` : '<p class="empty">Inget lag drog i den här låten.</p>'}
+        </li>`).join('')}</ul>` : `<p class="empty">${none}</p>`}
       <div class="row next">
-        <button type="button" class="btn primary" ${ready ? '' : 'disabled'} data-do="song" data-song="${g.song + 1}" data-k="nextSong">${g.song + 1 < g.songs.length ? `Låt ${g.song + 2}` : 'Nästa låt'}</button>
-        <button type="button" class="btn quiet" data-do="reopen" data-k="reopen">Tillbaka till nivåerna</button>
+        <button type="button" class="btn primary" ${ready ? '' : 'disabled'} ${newest ? `data-do="${emoji ? 'emoji' : 'bandle'}"` : `data-do="song" data-song="${g.song + 1}"`} data-k="nextSong">${!newest ? `Låt ${g.song + 2}` : emoji ? 'Nästa emojifråga' : 'Nästa låt'}</button>
+        ${newest ? `<button type="button" class="btn" ${ready ? '' : 'disabled'} data-do="${emoji ? 'bandle' : 'emoji'}" data-k="switch">${emoji ? 'Byt till Bandle' : 'Byt till emojiquiz'}</button>` : ''}
+        ${emoji ? '' : '<button type="button" class="btn quiet" data-do="reopen" data-k="reopen">Tillbaka till nivåerna</button>'}
       </div>
+      ${emoji && pulls.length ? '<p class="hint">Rättningen är ett förslag. Klicka för att ändra.</p>' : ''}
       ${ready ? '' : '<p class="hint">Rätta alla svar för att gå vidare.</p>'}`;
   }
 
@@ -184,7 +217,7 @@ export async function startHost(root) {
       const { score, place } = places.get(t.id);
       const phone = Date.now() - (phones.get(t.id) ?? 0) < PHONE_TIMEOUT;
       const blocked = G.blockedReason(g, t.id);
-      const label = t.id === drew ? 'Drog!' : blocked === 'used' ? 'Har dragit' : blocked === 'done' ? 'Rättning' : blocked ? 'Låst' : 'Dra';
+      const label = t.id === drew ? 'Drog!' : blocked === 'used' ? 'Har dragit' : blocked === 'done' ? 'Rättning' : blocked === 'emoji' ? (G.currentSong(g).pulls[t.id] ? 'Har svarat' : 'Väntar på svar') : blocked ? 'Låst' : 'Dra';
       const body = editing
         ? `<input value="${esc(t.name)}" maxlength="24" aria-label="Namn på ${esc(t.name)}" data-rename="${t.id}" data-k="name${t.id}">
            <div class="row">
@@ -192,6 +225,8 @@ export async function startHost(root) {
              <button type="button" class="btn" data-do="adjust" data-team="${t.id}" data-delta="1" data-k="plus${t.id}" aria-label="Ett poäng mer till ${esc(t.name)}">+1</button>
              <button type="button" class="btn quiet" data-do="remove" data-team="${t.id}" data-k="remove${t.id}">Ta bort</button>
            </div>`
+        : blocked === 'emoji' && !phone && !G.currentSong(g).pulls[t.id]
+        ? `<form class="inline" data-answer="${t.id}"><input name="answer" maxlength="${G.ANSWER_MAX}" placeholder="Lagets svar" aria-label="Svar från ${esc(t.name)}" autocomplete="off" required data-k="emoji${g.song}${t.id}"><button class="btn">Lämna in</button></form>`
         : `<button type="button" class="btn draw" ${blocked ? 'disabled' : ''} data-do="pull" data-team="${t.id}" data-k="pull${t.id}" aria-label="${label}, ${esc(t.name)}">${label}</button>`;
       return `<li class="card ${t.id === drew ? 'drew' : ''}" ${teamStyle(t)}>
         <div class="cardTop"><span class="name">${esc(t.name)}</span><span class="score">${score}</span></div>
@@ -211,7 +246,10 @@ export async function startHost(root) {
   const actions = {
     level: d => G.gotoLevel(g, Number(d.level)),
     song: d => G.gotoSong(g, Number(d.song)),
-    judge: d => G.judge(g, Number(d.level), d.result),
+    bandle: () => { if (G.isEmoji(G.currentSong(g)) || !G.isUntouched(G.currentSong(g))) G.startBandle(g); },
+    emoji: () => { if (!G.isEmoji(G.currentSong(g)) || !G.isUntouched(G.currentSong(g))) nextQuestion(); },
+    skip: () => { if (G.isUntouched(G.currentSong(g))) nextQuestion(); },
+    judge: d => G.judge(g, d.level, d.result),
     noAnswer: () => G.answer(g, G.currentPull(g)?.team, g.song, g.level, ''),
     finish: () => G.finishSong(g),
     reopen: () => G.reopenSong(g),
@@ -235,11 +273,25 @@ export async function startHost(root) {
     if (d.do === 'pull') return pull(d.team);
     if (d.do === 'end') return end();
     if (d.do === 'noAnswer' && !confirm('Gå vidare utan svar? Laget får 0 poäng på nivån.')) return;
+    if (d.do === 'finish' && G.isEmoji(G.currentSong(g)) && !G.allAnswered(g) && !confirm('Alla lag har inte svarat. Visa svaret ändå?')) return;
     actions[d.do](d);
     changed();
   });
 
+  function nextQuestion() {
+    let used = store.get(USED_KEY) ?? [];
+    const q = pickQuestion(used);
+    if (used.includes(q.emojis)) used = []; // alla är använda, börja om
+    if (G.startEmoji(g, q)) store.set(USED_KEY, [...used, q.emojis]);
+  }
+
   root.addEventListener('submit', e => {
+    const teamId = e.target.dataset.answer;
+    if (teamId) {
+      e.preventDefault();
+      if (G.answerEmoji(g, teamId, G.currentSong(g).emojis, e.target.elements.answer.value)) changed();
+      return;
+    }
     if (e.target.id !== 'answer') return;
     e.preventDefault();
     const text = e.target.elements.answer.value;
@@ -281,6 +333,13 @@ export async function startHost(root) {
     $('pointsHint').textContent = parsed ? 'Sparat. Har någon redan dragit gäller det från nästa låt.' : 'Skriv 1 till 12 heltal med komma emellan, till exempel 10, 8, 6, 4, 2.';
     if (!parsed) return;
     G.setPoints(g, parsed);
+    changed();
+  });
+
+  $('emojiPoints').addEventListener('submit', e => {
+    e.preventDefault();
+    G.setEmojiPoints(g, Number(e.target.elements.points.value));
+    $('emojiHint').textContent = 'Sparat. Har någon redan svarat gäller det från nästa fråga.';
     changed();
   });
 
