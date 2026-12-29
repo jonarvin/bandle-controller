@@ -1,6 +1,8 @@
 // Spelregler. Rena funktioner utan DOM eller nätverk, så att de går att testa.
 //
-// En låt = { points: [10, 8, ...], pulls: { [nivåindex]: { team, points, result } } }
+// En låt = { points: [10, 8, ...], done, pulls: { [nivåindex]: { team, points, answer, result } } }
+// done betyder att nivåerna är spelade och att svaren visas och rättas.
+// answer är null tills laget svarat, och '' om laget inte lämnade något svar.
 // result är null (inte rättat), 'right' eller 'wrong'. Poängen räknas alltid
 // fram ur dragen, så en ändrad rättning slår igenom direkt.
 
@@ -8,17 +10,19 @@ export const DEFAULT_POINTS = [10, 8, 6, 4, 2];
 export const COLORS = ['#ffcf33', '#5cc8ff', '#ff8fb1', '#8ee07a', '#ff9d4d', '#c3a6ff', '#4fe0c5', '#f3f3f3'];
 const CODE_LETTERS = 'BCDFGHJKLMNPRSTVWXZ';
 const NAME_MAX = 24;
+export const ANSWER_MAX = 80;
 
 export const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
 
 export const randomCode = () =>
   Array.from(crypto.getRandomValues(new Uint32Array(4)), n => CODE_LETTERS[n % CODE_LETTERS.length]).join('');
 
-export const cleanName = name => String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
+const clean = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+export const cleanName = name => clean(name, NAME_MAX);
 
 const sameName = (a, b) => a.toLocaleLowerCase('sv') === b.toLocaleLowerCase('sv');
 
-const newSong = points => ({ points: [...points], pulls: {} });
+const newSong = points => ({ points: [...points], done: false, pulls: {} });
 
 export function newGame(code = randomCode()) {
   return {
@@ -35,6 +39,7 @@ export function newGame(code = randomCode()) {
 
 export const currentSong = g => g.songs[g.song];
 export const currentPull = g => currentSong(g).pulls[g.level] ?? null;
+export const awaitingAnswer = g => currentPull(g)?.answer === null;
 export const teamById = (g, id) => g.teams.find(t => t.id === id) ?? null;
 export const teamByName = (g, name) => g.teams.find(t => sameName(t.name, cleanName(name))) ?? null;
 
@@ -69,19 +74,71 @@ export function adjustScore(g, id, delta) {
   if (team) team.adjust += delta;
 }
 
-/** Varför laget inte får dra just nu: 'taken', 'used', 'unknown' eller null om det får dra. */
+const hasPulled = (song, teamId) => Object.values(song.pulls).some(p => p.team === teamId);
+
+/** Varför laget inte får dra just nu: 'done', 'taken', 'used', 'unknown' eller null om det får dra. */
 export function blockedReason(g, teamId) {
   if (!teamById(g, teamId)) return 'unknown';
+  if (currentSong(g).done) return 'done';
   if (currentPull(g)) return 'taken';
-  if (g.oncePerSong && Object.values(currentSong(g).pulls).some(p => p.team === teamId)) return 'used';
+  if (g.oncePerSong && hasPulled(currentSong(g), teamId)) return 'used';
   return null;
 }
 
 /** Drar åt ett lag. song/level är vad laget såg, så att ett sent tryck inte hamnar på nästa nivå. */
 export function pull(g, teamId, song = g.song, level = g.level) {
   if (song !== g.song || level !== g.level || blockedReason(g, teamId)) return false;
-  currentSong(g).pulls[level] = { team: teamId, points: currentSong(g).points[level], result: null };
+  currentSong(g).pulls[level] = { team: teamId, points: currentSong(g).points[level], answer: null, result: null };
   return true;
+}
+
+/** Lämnar lagets svar. Det går inte att ändra, annars kunde man vänta in fler instrument. */
+export function answer(g, teamId, song, level, text) {
+  if (!Number.isInteger(song) || !Number.isInteger(level)) return false;
+  const p = g.songs[song]?.pulls[level];
+  if (!p || p.team !== teamId || p.answer !== null) return false;
+  p.answer = clean(text, ANSWER_MAX);
+  return true;
+}
+
+/** Låten kan rättas efter sista nivån, eller tidigare om inget lag har något drag kvar. */
+export function canFinish(g) {
+  const song = currentSong(g);
+  if (song.done || awaitingAnswer(g)) return false;
+  const allPulled = g.oncePerSong && g.teams.length > 0 && g.teams.every(t => hasPulled(song, t.id));
+  return allPulled || g.level === song.points.length - 1;
+}
+
+export function finishSong(g) {
+  if (!canFinish(g)) return;
+  const song = currentSong(g);
+  song.done = true;
+  for (const p of Object.values(song.pulls)) if (!p.answer) p.result = 'wrong';
+}
+
+export function reopenSong(g) {
+  currentSong(g).done = false;
+}
+
+export const allJudged = song => Object.values(song.pulls).every(p => p.result);
+
+/** Läget som skickas till mobilerna, utan svaren i låtar som inte är färdiga. */
+export function publicView(g) {
+  const hide = p => ({ ...p, answer: p.answer === null ? null : '' });
+  return {
+    ...g,
+    songs: g.songs.map(s => s.done ? s
+      : { ...s, pulls: Object.fromEntries(Object.entries(s.pulls).map(([level, p]) => [level, hide(p)])) }),
+  };
+}
+
+/** Lagar ett sparat spel från innan lagen skrev svar. */
+export function upgrade(g) {
+  g.songs.forEach((s, i) => {
+    s.done ??= i !== g.song;
+    for (const p of Object.values(s.pulls)) if (p.answer === undefined) p.answer = '';
+  });
+  return g;
 }
 
 export function undoPull(g, level) {
@@ -95,11 +152,11 @@ export function judge(g, level, result) {
 }
 
 export function gotoLevel(g, level) {
-  if (level >= 0 && level < currentSong(g).points.length) g.level = level;
+  if (!awaitingAnswer(g) && level >= 0 && level < currentSong(g).points.length) g.level = level;
 }
 
 export function gotoSong(g, index) {
-  if (index < 0 || index > g.songs.length) return;
+  if (awaitingAnswer(g) || index < 0 || index > g.songs.length) return;
   if (index === g.songs.length) g.songs.push(newSong(g.points));
   g.song = index;
   const pulled = Object.keys(currentSong(g).pulls).map(Number);

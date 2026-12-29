@@ -1,5 +1,5 @@
 // Små hjälpare som spelledarens och lagens vyer delar.
-import { currentSong, currentPull, teamById, standings } from './game.js';
+import { currentSong, currentPull, awaitingAnswer, teamById, standings } from './game.js';
 
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = value => String(value).replace(/[&<>"']/g, c => ESCAPES[c]);
@@ -24,19 +24,26 @@ export function setHTML(el, html) {
 
 /** Linjen med en station per nivå. Klickbar hos spelledaren. */
 export function trackHTML(g, clickable) {
+  const locked = awaitingAnswer(g);
   const song = currentSong(g);
   const stops = song.points.map((p, i) => {
     const pulled = song.pulls[i];
     const team = pulled && teamById(g, pulled.team);
     const mark = pulled?.result === 'right' ? '✓ ' : pulled?.result === 'wrong' ? '✗ ' : '';
-    const cls = ['stop', i === g.level && 'now', i < g.level && 'passed', team && 'pulled', pulled?.result === 'wrong' && 'wrong'];
+    const cls = ['stop', !song.done && i === g.level && 'now', !song.done && i < g.level && 'passed', team && 'pulled', pulled?.result === 'wrong' && 'wrong'];
     const inner = `<span class="dot">${esc(p)}</span><span class="who">${team ? mark + esc(team.name) : ''}</span>`;
-    const attrs = `class="${cls.filter(Boolean).join(' ')}" ${team ? teamStyle(team) : ''} ${i === g.level ? 'aria-current="step"' : ''}`;
+    const attrs = `class="${cls.filter(Boolean).join(' ')}" ${team ? teamStyle(team) : ''} ${!song.done && i === g.level ? 'aria-current="step"' : ''}`;
     return clickable
-      ? `<li><button type="button" ${attrs} data-do="level" data-level="${i}" data-k="level${i}" aria-label="Gå till nivån för ${points(p)}">${inner}</button></li>`
+      ? `<li><button type="button" ${attrs} ${locked ? 'disabled' : ''} data-do="level" data-level="${i}" data-k="level${i}" aria-label="Gå till nivån för ${points(p)}">${inner}</button></li>`
       : `<li><div ${attrs}>${inner}</div></li>`;
   });
   return `<ol class="track">${stops.join('')}</ol>`;
+}
+
+/** Ett lags svar, som det visas när låten rättas. */
+export function answerHTML(g, p) {
+  return `<div class="answer"><p class="meta"><span class="name">${esc(teamById(g, p.team)?.name ?? '')}</span>, ${points(p.points)}</p>
+    <p class="text ${p.answer ? '' : 'none'}">${esc(p.answer || 'Inget svar')}</p></div>`;
 }
 
 export function standingsHTML(g, mine) {

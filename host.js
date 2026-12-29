@@ -2,7 +2,7 @@
 // ordning de kommer in, och lagens mobiler får en kopia av läget.
 import * as G from './game.js';
 import { connect } from './net.js';
-import { esc, points, setHTML, teamStyle, trackHTML, pulledTeam, store, keepAwake } from './ui.js';
+import { esc, points, setHTML, teamStyle, trackHTML, answerHTML, pulledTeam, store, keepAwake } from './ui.js';
 import { brakeSound, unlockSound } from './sound.js';
 import { qrcode } from './vendor/qrcode.js';
 
@@ -11,7 +11,10 @@ const MAX_TEAMS = 20;
 const PHONE_TIMEOUT = 12000;
 const TITLE = document.title;
 
-export const savedGame = () => store.get(KEY);
+export function savedGame() {
+  const g = store.get(KEY);
+  return g && G.upgrade(g);
+}
 
 export async function startHost(root) {
   // Två flikar med samma spel skulle ge varsitt svar på vem som drog först.
@@ -64,7 +67,7 @@ export async function startHost(root) {
   const $ = id => root.querySelector('#' + id);
 
   const net = connect(g.code, 'host', { onMessage: receive, onStatus: renderNet });
-  const broadcast = () => net.send({ t: 'state', g });
+  const broadcast = () => net.send({ t: 'state', g: G.publicView(g) });
 
   function changed() {
     g.rev++;
@@ -87,6 +90,7 @@ export async function startHost(root) {
       seenPulls.add(m.id);
       pull(m.team, m.song, m.level);
     }
+    if (m.t === 'answer' && validTeam && G.cleanName(m.text) && G.answer(g, m.team, m.song, m.level, m.text)) return changed();
     broadcast(); // allt en mobil skickar besvaras med läget just nu
     renderTeams();
   }
@@ -97,42 +101,70 @@ export async function startHost(root) {
     renderStage();
     renderTeams();
     const team = pulledTeam(g);
-    document.title = team && !G.currentPull(g).result ? `🚨 ${team.name} drog!` : TITLE;
+    document.title = team && G.awaitingAnswer(g) && !G.currentSong(g).done ? `🚨 ${team.name} drog!` : TITLE;
   }
 
   function renderStage() {
     const song = G.currentSong(g);
-    const pulled = G.currentPull(g);
-    const team = pulledTeam(g);
-    const last = g.level === song.points.length - 1;
-    const nextSong = last || pulled?.result === 'right';
-    const others = Object.entries(song.pulls).filter(([level]) => Number(level) !== g.level);
-
-    const signal = team
-      ? `<div class="signal taken" ${teamStyle(team)}>
-          <p class="big">${esc(team.name)} drog!</p>
-          <div class="row">${judgeButtons(g.level, pulled)}<button type="button" class="btn quiet" data-do="undo" data-level="${g.level}" data-k="undo${g.level}">Ångra draget</button></div>
-        </div>`
-      : `<div class="signal"><p class="big">${points(song.points[g.level])}</p><p>Fritt fram att dra</p></div>`;
-
     setHTML($('stage'), `
       <div class="head">
         <h1>Låt ${g.song + 1}</h1>
         <span class="row">
-          ${g.song > 0 ? `<button type="button" class="btn quiet" data-do="song" data-song="${g.song - 1}" data-k="prevSong">Låt ${g.song}</button>` : ''}
-          <span class="count">Nivå ${g.level + 1} av ${song.points.length}</span>
+          ${g.song > 0 && !G.awaitingAnswer(g) ? `<button type="button" class="btn quiet" data-do="song" data-song="${g.song - 1}" data-k="prevSong">Låt ${g.song}</button>` : ''}
+          <span class="count">${song.done ? 'Rättning' : `Nivå ${g.level + 1} av ${song.points.length}`}</span>
         </span>
       </div>
+      ${song.done ? reviewHTML(song) : levelHTML(song)}`);
+  }
+
+  function levelHTML(song) {
+    const team = pulledTeam(g);
+    const waiting = G.awaitingAnswer(g);
+    const last = g.level === song.points.length - 1;
+    const finish = G.canFinish(g);
+    const undo = `<button type="button" class="btn quiet" data-do="undo" data-level="${g.level}" data-k="undo${g.level}">Ångra draget</button>`;
+
+    const signal = !team
+      ? `<div class="signal"><p class="big">${points(song.points[g.level])}</p><p>Fritt fram att dra</p></div>`
+      : waiting
+        ? `<div class="signal taken" ${teamStyle(team)}>
+            <p class="big">${esc(team.name)} drog!</p>
+            <p>Väntar på lagets svar. Saknar laget mobil kan du skriva det här.</p>
+            <form id="answer" class="inline">
+              <input name="answer" maxlength="${G.ANSWER_MAX}" placeholder="Lagets svar" aria-label="Svar från ${esc(team.name)}" autocomplete="off" required data-k="answer${g.song}-${g.level}">
+              <button class="btn">Lämna in</button>
+            </form>
+            <div class="row"><button type="button" class="btn quiet" data-do="noAnswer" data-k="noAnswer">Inget svar</button>${undo}</div>
+          </div>`
+        : `<div class="signal taken" ${teamStyle(team)}>
+            <p class="big">${esc(team.name)} har svarat</p>
+            <p>Svaret visas när låten rättas.</p>
+            <div class="row">${undo}</div>
+          </div>`;
+
+    return `
       ${trackHTML(g, true)}
       ${signal}
       <div class="row next">
-        ${last ? '' : `<button type="button" class="btn ${nextSong ? '' : 'primary'}" data-do="level" data-level="${g.level + 1}" data-k="next">Nästa nivå, ${points(song.points[g.level + 1])}</button>`}
-        <button type="button" class="btn ${nextSong ? 'primary' : ''}" data-do="song" data-song="${g.song + 1}" data-k="nextSong">${g.song + 1 < g.songs.length ? `Låt ${g.song + 2}` : 'Nästa låt'}</button>
+        ${last ? '' : `<button type="button" class="btn ${finish ? '' : 'primary'}" ${waiting ? 'disabled' : ''} data-do="level" data-level="${g.level + 1}" data-k="next">Nästa nivå, ${points(song.points[g.level + 1])}</button>`}
+        ${last || finish ? `<button type="button" class="btn primary" ${finish ? '' : 'disabled'} data-do="finish" data-k="finish">Rätta låten</button>` : ''}
+      </div>`;
+  }
+
+  function reviewHTML(song) {
+    const pulls = Object.entries(song.pulls);
+    const ready = G.allJudged(song);
+    return `
+      ${pulls.length ? `<ul class="answers">${pulls.map(([level, p]) => `
+        <li ${teamStyle(G.teamById(g, p.team))}>
+          ${answerHTML(g, p)}
+          <span class="row">${judgeButtons(level, p)}</span>
+        </li>`).join('')}</ul>` : '<p class="empty">Inget lag drog i den här låten.</p>'}
+      <div class="row next">
+        <button type="button" class="btn primary" ${ready ? '' : 'disabled'} data-do="song" data-song="${g.song + 1}" data-k="nextSong">${g.song + 1 < g.songs.length ? `Låt ${g.song + 2}` : 'Nästa låt'}</button>
+        <button type="button" class="btn quiet" data-do="reopen" data-k="reopen">Tillbaka till nivåerna</button>
       </div>
-      ${others.length ? `<h3>Andra drag i låten</h3><ul class="pulls">${others.map(([level, p]) => {
-        const t = G.teamById(g, p.team);
-        return `<li ${teamStyle(t)}><span class="name">${esc(t.name)}, ${points(p.points)}</span><span class="row">${judgeButtons(level, p)}</span></li>`;
-      }).join('')}</ul>` : ''}`);
+      ${ready ? '' : '<p class="hint">Rätta alla svar för att gå vidare.</p>'}`;
   }
 
   function judgeButtons(level, p) {
@@ -147,12 +179,12 @@ export async function startHost(root) {
       return setHTML($('teamList'), '<p class="empty">Lägg till lagen här, eller låt dem ansluta med sina mobiler.</p>');
     }
     const places = new Map(G.standings(g).map(t => [t.id, t]));
-    const drew = pulledTeam(g)?.id;
+    const drew = G.currentSong(g).done ? null : pulledTeam(g)?.id;
     setHTML($('teamList'), `<ul class="cards">${g.teams.map(t => {
       const { score, place } = places.get(t.id);
       const phone = Date.now() - (phones.get(t.id) ?? 0) < PHONE_TIMEOUT;
       const blocked = G.blockedReason(g, t.id);
-      const label = t.id === drew ? 'Drog!' : blocked === 'used' ? 'Har dragit' : blocked ? 'Låst' : 'Dra';
+      const label = t.id === drew ? 'Drog!' : blocked === 'used' ? 'Har dragit' : blocked === 'done' ? 'Rättning' : blocked ? 'Låst' : 'Dra';
       const body = editing
         ? `<input value="${esc(t.name)}" maxlength="24" aria-label="Namn på ${esc(t.name)}" data-rename="${t.id}" data-k="name${t.id}">
            <div class="row">
@@ -180,6 +212,9 @@ export async function startHost(root) {
     level: d => G.gotoLevel(g, Number(d.level)),
     song: d => G.gotoSong(g, Number(d.song)),
     judge: d => G.judge(g, Number(d.level), d.result),
+    noAnswer: () => G.answer(g, G.currentPull(g)?.team, g.song, g.level, ''),
+    finish: () => G.finishSong(g),
+    reopen: () => G.reopenSong(g),
     undo: d => G.undoPull(g, Number(d.level)),
     adjust: d => G.adjustScore(g, d.team, Number(d.delta)),
     edit: () => { editing = !editing; },
@@ -199,8 +234,16 @@ export async function startHost(root) {
     const d = button.dataset;
     if (d.do === 'pull') return pull(d.team);
     if (d.do === 'end') return end();
+    if (d.do === 'noAnswer' && !confirm('Gå vidare utan svar? Laget får 0 poäng på nivån.')) return;
     actions[d.do](d);
     changed();
+  });
+
+  root.addEventListener('submit', e => {
+    if (e.target.id !== 'answer') return;
+    e.preventDefault();
+    const text = e.target.elements.answer.value;
+    if (text.trim() && G.answer(g, G.currentPull(g)?.team, g.song, g.level, text)) changed();
   });
 
   function end() {

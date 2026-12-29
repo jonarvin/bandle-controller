@@ -6,8 +6,8 @@ Spela Bandle i lag, i På spåret-stil: ett lag kan dra per nivå, och rätt sva
 
 1. Spelledaren öppnar sidan, väljer **Starta nytt spel** och lägger till lagen.
 2. Lagen skannar QR-koden eller skriver koden, och väljer sitt lag. Lag utan mobil går också bra: spelledaren kan dra åt dem.
-3. Första laget som drar låser nivån för alla andra.
-4. Spelledaren klickar **Rätt** eller **Fel** och går vidare till nästa nivå eller låt. Rättningen kan göras när som helst och ändras i efterhand.
+3. Första laget som drar låser nivån för alla andra och skriver sitt svar på mobilen. Svaret går inte att ändra, och nästa nivå öppnas först när det är inlämnat.
+4. Efter sista nivån, eller när alla lag har dragit, klickar spelledaren **Rätta låten**. Först då visas svaren, och spelledaren klickar **Rätt** eller **Fel** på vart och ett. Rättningen går att ändra i efterhand.
 
 Standardpoängen är 10, 8, 6, 4, 2, och varje lag får dra en gång per låt. Båda går att ändra under Inställningar.
 

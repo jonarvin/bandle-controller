@@ -1,7 +1,7 @@
 // Lagets vy på mobilen. Visar en kopia av spelledarens läge och skickar drag.
 import * as G from './game.js';
 import { connect } from './net.js';
-import { esc, points, setHTML, teamStyle, trackHTML, standingsHTML, pulledTeam, store, keepAwake } from './ui.js';
+import { esc, points, setHTML, teamStyle, trackHTML, answerHTML, standingsHTML, pulledTeam, store, keepAwake } from './ui.js';
 
 const POLL = 4000;        // hör av oss så att spelledaren vet att vi är kvar
 const HOST_SILENT = 10000;
@@ -10,10 +10,12 @@ const GIVE_UP = 10000;
 
 export function startPlayer(root, code) {
   const key = `bandle-controller.team.${code}`;
+  const answerKey = `bandle-controller.answer.${code}`;
   let g = null;
   let me = store.get(key);   // { id, name }
   let joined = false;        // har spelledaren bekräftat laget?
   let pending = null;        // { id, song, level, since }
+  let sent = store.get(answerKey); // { song, level, text }, lagets senaste svar
   let notice = '';
   let lastHeard = 0;
 
@@ -31,8 +33,15 @@ export function startPlayer(root, code) {
       </section>
       <section id="play" hidden>
         <button type="button" id="brake" class="brake"><span class="rod"></span><span class="handle"></span></button>
+        <form id="answer" class="answerForm" hidden>
+          <label for="answerInput">Vilken låt är det?</label>
+          <input id="answerInput" name="answer" maxlength="${G.ANSWER_MAX}" autocomplete="off" autocapitalize="sentences" enterkeyhint="send" required>
+          <button class="btn primary">Lämna in svaret</button>
+          <p class="hint">Svaret går inte att ändra efteråt.</p>
+        </form>
         <p id="message" class="message" role="status"></p>
       </section>
+      <div id="review"></div>
       <div id="table"></div>
     </div>`;
   const $ = id => root.querySelector('#' + id);
@@ -62,8 +71,9 @@ export function startPlayer(root, code) {
         store.remove(key);
       }
     }
+    if (sent && g.songs[sent.song]?.pulls[sent.level]?.team !== me?.id) forgetAnswer(); // draget ångrades
     if (pending) {
-      const moved = pending.song !== g.song || pending.level !== g.level;
+      const moved = pending.song !== g.song || pending.level !== g.level || G.currentSong(g).done;
       const winner = pulledTeam(g);
       if (winner?.id === me?.id && !moved) navigator.vibrate?.(200);
       if (moved && !winner) notice = 'Spelet hann gå vidare innan ni drog.';
@@ -74,6 +84,16 @@ export function startPlayer(root, code) {
 
   function sendPull() {
     net.send({ t: 'pull', team: me.id, id: pending.id, song: pending.song, level: pending.level });
+  }
+
+  function forgetAnswer() {
+    sent = null;
+    store.remove(answerKey);
+  }
+
+  /** Skickar svaret igen tills spelledaren har det. */
+  function sendAnswer() {
+    if (sent && me && g?.songs[sent.song]?.pulls[sent.level]?.answer === null) net.send({ t: 'answer', team: me.id, ...sent });
   }
 
   function pull() {
@@ -90,8 +110,10 @@ export function startPlayer(root, code) {
     $('net').textContent = g?.ended ? 'Spelet är slut' : connected ? `Spel ${code}` : g ? 'Tappade kontakten med spelledaren, försöker igen' : `Söker efter spel ${code}`;
 
     const playing = Boolean(g && me && joined && !g.ended);
+    const done = playing && G.currentSong(g).done;
     $('pick').hidden = !g || Boolean(me) || g.ended;
-    $('play').hidden = !playing;
+    $('play').hidden = !playing || done;
+    setHTML($('review'), done ? reviewHTML() : '');
     setHTML($('table'), !g?.teams.length ? '' : `<h2>${g.ended ? 'Slutställning' : 'Ställning'}</h2>${standingsHTML(g, me?.id)}`);
     if (!g) {
       return setHTML($('top'), `<p class="wait">Stämmer koden? Spelledaren måste ha sin sida öppen.</p><p><a href="#">Skriv en annan kod</a></p>`);
@@ -106,16 +128,19 @@ export function startPlayer(root, code) {
     setHTML($('top'), `
       <div class="head" ${teamStyle(team)}><h1 class="teamName">${esc(team.name)}</h1><button type="button" class="btn quiet" data-switch data-k="switch">Byt lag</button></div>
       ${trackHTML(g, false)}
-      <p class="level">Låt ${g.song + 1}<strong>${points(worth)}</strong></p>`);
+      <p class="level">Låt ${g.song + 1}<strong>${done ? 'Rättning' : points(worth)}</strong></p>`);
+    if (done) return;
 
     const winner = pulledTeam(g);
     const reason = G.blockedReason(g, me.id);
-    const result = G.currentPull(g)?.result;
+    const answeredHere = sent?.song === g.song && sent.level === g.level;
+    const mustAnswer = winner?.id === me.id && G.awaitingAnswer(g) && !answeredHere;
+    const myAnswer = sent?.song === g.song ? `Ert svar: ${sent.text}` : '';
     let state = 'ready', label = 'Dra', message = notice;
     if (winner?.id === me.id) {
       state = 'mine';
       label = 'Ni drog';
-      message = result === 'right' ? `Rätt! ${points(worth)}` : result === 'wrong' ? 'Fel svar' : 'Ge ert svar till spelledaren';
+      message = mustAnswer ? '' : G.awaitingAnswer(g) ? 'Skickar svaret…' : myAnswer || 'Svaret är inlämnat';
     } else if (winner) {
       state = 'locked';
       label = 'Låst';
@@ -123,19 +148,45 @@ export function startPlayer(root, code) {
     } else if (reason === 'used') {
       state = 'locked';
       label = 'Låst';
-      message = 'Ni har redan dragit i den här låten';
+      message = myAnswer || 'Ni har redan dragit i den här låten';
     } else if (pending) {
       state = 'pending';
       label = 'Drar…';
       message = '';
     }
+    const form = $('answer');
+    if (form.hidden === mustAnswer) {
+      form.hidden = !mustAnswer;
+      form.reset();
+      if (mustAnswer) $('answerInput').focus();
+    }
     const brake = $('brake');
+    brake.hidden = mustAnswer;
     brake.className = `brake ${state}`;
     brake.disabled = state !== 'ready';
     brake.style.setProperty('--team', /^#[0-9a-f]{6}$/i.test(team.color) ? team.color : '#fff');
     brake.querySelector('.handle').textContent = label;
     $('message').textContent = message;
   }
+
+  function reviewHTML() {
+    const pulls = Object.values(G.currentSong(g).pulls);
+    if (!pulls.length) return '<p class="empty">Inget lag drog i den här låten.</p>';
+    const verdict = { right: 'Rätt', wrong: 'Fel' };
+    return `<ul class="answers">${pulls.map(p => `<li ${teamStyle(G.teamById(g, p.team))}>${answerHTML(g, p)}
+      ${verdict[p.result] ? `<span class="verdict ${p.result}">${verdict[p.result]}</span>` : ''}</li>`).join('')}</ul>`;
+  }
+
+  $('answer').addEventListener('submit', e => {
+    e.preventDefault();
+    const text = e.target.elements.answer.value.trim();
+    if (!text) return;
+    sent = { song: g.song, level: g.level, text };
+    store.set(answerKey, sent);
+    document.activeElement?.blur();
+    sendAnswer();
+    render();
+  });
 
   // Reagera när fingret går ner, inte när det släpps. Klick finns kvar för tangentbord.
   $('brake').addEventListener('pointerdown', e => { if (e.button === 0) pull(); });
@@ -152,6 +203,7 @@ export function startPlayer(root, code) {
       pending = null;
       notice = '';
       store.remove(key);
+      forgetAnswer();
       render();
     }
   });
@@ -175,6 +227,7 @@ export function startPlayer(root, code) {
   const timers = [
     setInterval(() => { hello(); render(); }, POLL),
     setInterval(() => {
+      sendAnswer();
       if (!pending) return;
       if (Date.now() - pending.since < GIVE_UP) return sendPull();
       pending = null;
