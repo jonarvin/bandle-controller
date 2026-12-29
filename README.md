@@ -9,7 +9,7 @@ Spela Bandle i lag, i På spåret-stil: ett lag kan dra per nivå, och rätt sva
 3. Första laget som drar låser nivån för alla andra.
 4. Spelledaren klickar **Rätt** eller **Fel** och går vidare till nästa nivå eller låt. Rättningen kan göras när som helst och ändras i efterhand.
 
-Standardpoängen är 10, 8, 6, 4, 2, 1, och varje lag får dra en gång per låt. Båda går att ändra under Inställningar.
+Standardpoängen är 10, 8, 6, 4, 2, och varje lag får dra en gång per låt. Båda går att ändra under Inställningar.
 
 Spelledarens flik måste vara öppen under spelet, eftersom den avgör vem som drog först. Den får ligga i bakgrunden medan Bandle spelas i en annan flik. Spelet sparas i webbläsaren och överlever en omladdning.
 

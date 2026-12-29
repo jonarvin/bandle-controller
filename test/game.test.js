@@ -73,14 +73,14 @@ test('ändrade poäng rör inte en påbörjad låt', () => {
   G.judge(g, 0, 'right');
   G.setPoints(g, [5, 3]);
   assert.equal(G.score(g, 'A'), 10);
-  assert.equal(G.currentSong(g).points.length, 6);
+  assert.equal(G.currentSong(g).points.length, 5);
   G.gotoSong(g, 1);
   assert.deepEqual(G.currentSong(g).points, [5, 3]);
 });
 
 test('färre nivåer flyttar tillbaka en öppen låt till sista nivån', () => {
   const g = setup('A');
-  G.gotoLevel(g, 5);
+  G.gotoLevel(g, 4);
   G.setPoints(g, [5, 3]);
   assert.equal(g.level, 1);
 });

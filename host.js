@@ -235,7 +235,7 @@ export async function startHost(root) {
     e.preventDefault();
     const parsed = G.parsePoints(e.target.elements.points.value);
     $('pointsHint').classList.toggle('error', !parsed);
-    $('pointsHint').textContent = parsed ? 'Sparat. Har någon redan dragit gäller det från nästa låt.' : 'Skriv 1 till 12 heltal med komma emellan, till exempel 10, 8, 6, 4, 2, 1.';
+    $('pointsHint').textContent = parsed ? 'Sparat. Har någon redan dragit gäller det från nästa låt.' : 'Skriv 1 till 12 heltal med komma emellan, till exempel 10, 8, 6, 4, 2.';
     if (!parsed) return;
     G.setPoints(g, parsed);
     changed();

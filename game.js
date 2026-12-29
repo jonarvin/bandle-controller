@@ -4,7 +4,7 @@
 // result är null (inte rättat), 'right' eller 'wrong'. Poängen räknas alltid
 // fram ur dragen, så en ändrad rättning slår igenom direkt.
 
-export const DEFAULT_POINTS = [10, 8, 6, 4, 2, 1];
+export const DEFAULT_POINTS = [10, 8, 6, 4, 2];
 export const COLORS = ['#ffcf33', '#5cc8ff', '#ff8fb1', '#8ee07a', '#ff9d4d', '#c3a6ff', '#4fe0c5', '#f3f3f3'];
 const CODE_LETTERS = 'BCDFGHJKLMNPRSTVWXZ';
 const NAME_MAX = 24;
