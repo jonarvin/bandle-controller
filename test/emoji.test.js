@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../game.js';
-import { QUESTIONS, pickQuestion, isRight } from '../emoji-songs.js';
+import { QUESTIONS } from '../emoji-songs.js';
+import { pickUnused, isRight } from '../answers.js';
 
 const Q = { emojis: '💃👑', title: 'Dancing Queen', artist: 'ABBA', hint: 'Engelsk titel, 2 ord' };
 
@@ -39,11 +40,11 @@ test('alla lag svarar en gång var, och ingen kan dra', () => {
   const g = setup();
   assert.equal(g.songs.length, 1);
   assert.equal(G.pull(g, 'a'), false);
-  assert.equal(G.answerEmoji(g, 'a', '🧟', 'Zombie'), false);
-  assert.equal(G.answerEmoji(g, 'a', Q.emojis, 'dancing quen'), true);
-  assert.equal(G.answerEmoji(g, 'a', Q.emojis, 'Waterloo'), false);
+  assert.equal(G.answerQuiz(g, 'a', '🧟', 'Zombie'), false);
+  assert.equal(G.answerQuiz(g, 'a', Q.emojis, 'dancing quen'), true);
+  assert.equal(G.answerQuiz(g, 'a', Q.emojis, 'Waterloo'), false);
   assert.equal(G.allAnswered(g), false);
-  assert.equal(G.answerEmoji(g, 'b', Q.emojis, 'Waterloo'), true);
+  assert.equal(G.answerQuiz(g, 'b', Q.emojis, 'Waterloo'), true);
   assert.equal(G.allAnswered(g), true);
   G.finishSong(g);
   assert.deepEqual([G.score(g, 'a'), G.score(g, 'b')], [2, 0]);
@@ -53,7 +54,7 @@ test('alla lag svarar en gång var, och ingen kan dra', () => {
 
 test('mobilerna får varken titel eller svar i förväg', () => {
   const g = setup();
-  G.answerEmoji(g, 'a', Q.emojis, 'Hemligt');
+  G.answerQuiz(g, 'a', Q.emojis, 'Hemligt');
   const before = JSON.stringify(G.publicView(g));
   assert.ok(!/Dancing|ABBA|Hemligt/.test(before));
   assert.ok(before.includes(Q.emojis));
@@ -64,7 +65,7 @@ test('mobilerna får varken titel eller svar i förväg', () => {
 test('nästa fråga kommer först när den förra är rättad', () => {
   const g = setup();
   G.setEmojiPoints(g, 4);
-  G.answerEmoji(g, 'a', Q.emojis, 'Dancing Queen');
+  G.answerQuiz(g, 'a', Q.emojis, 'Dancing Queen');
   assert.equal(G.startEmoji(g, Q), false);
   G.finishSong(g);
   assert.equal(G.startEmoji(g, Q), true);
@@ -76,19 +77,19 @@ test('nästa fråga kommer först när den förra är rättad', () => {
 
 test('sparade Bandle-spel med emojifrågor i sig går att fortsätta', () => {
   const g = setup();
-  G.answerEmoji(g, 'a', Q.emojis, 'Dancing Queen');
+  G.answerQuiz(g, 'a', Q.emojis, 'Dancing Queen');
   G.finishSong(g);
   G.startEmoji(g, Q);
   delete g.kind;
   G.upgrade(g);
   assert.equal(g.kind, 'bandle');
-  assert.equal(G.isEmoji(G.currentSong(g)), false);
+  assert.equal(G.isQuiz(G.currentSong(g)), false);
   assert.equal(G.score(g, 'a'), 2);
   assert.equal(G.pull(g, 'a'), true);
 });
 
 test('använda frågor kommer inte igen förrän alla är slut', () => {
   const all = QUESTIONS.map(q => q.emojis);
-  assert.equal(pickQuestion(all.slice(1)).emojis, all[0]);
-  assert.ok(pickQuestion(all));
+  assert.equal(pickUnused(QUESTIONS, all.slice(1), q => q.emojis).emojis, all[0]);
+  assert.ok(pickUnused(QUESTIONS, all, q => q.emojis));
 });

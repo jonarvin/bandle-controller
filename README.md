@@ -1,11 +1,12 @@
 # Låtkampen
 
-Två fristående musikspel för lag. Varje spel har sin egen kod, sina egna lag och sin egen poängställning.
+Tre fristående musikspel för lag. Varje spel har sin egen kod, sina egna lag och sin egen poängställning.
 
 - **Bandlebromsen**: Bandle i På spåret-stil. Ett lag kan dra per nivå, och rätt svar ger nivåns poäng.
 - **Emojiquiz**: lista ut låttiteln bakom emojisarna. Alla lag svarar på varje fråga.
+- **Snutten**: känn igen låten på en halv sekund. Ju mer ni behöver höra, desto färre poäng.
 
-Lagen går med på samma sätt i båda, och mobilen visar rätt spel utifrån koden.
+Lagen går med på samma sätt i alla tre, och mobilen visar rätt spel utifrån koden.
 
 ## Bandlebromsen
 
@@ -21,6 +22,12 @@ Standardpoängen är 10, 8, 6, 4, 2, och varje lag får dra en gång per låt. B
 Alla lag ser samma emojis och skriver vilken låttitel de visar. När spelledaren klickar **Visa svaret** rättar sidan svaren och delar ut poängen. Rättningen tål småfel i stavningen, och spelledaren kan ändra den. Rätt svar ger 2 poäng till varje lag eller spelare, och det går att ändra under Inställningar.
 
 Frågorna finns i `emoji-songs.js`, en rad per låt. Använda frågor kommer inte igen i samma webbläsare förrän alla har varit med.
+
+## Snutten
+
+Spelledarens dator spelar en kort bit av en låt. Nivåerna är 0,5, 1, 2, 5 och 10 sekunder och ger 10, 8, 6, 4 och 2 poäng. Varje lag eller spelare svarar en gång per låt, när de vill, och får poängen för nivån de svarade på. Svaren rättas automatiskt när spelledaren klickar **Visa svaret**. Tider och poäng går att ändra under Inställningar.
+
+Låtarna finns i `clip-songs.js`, en rad per låt. Ljudet är 30 sekunder långa förhandslyssningar som hämtas från Apple när låten spelas, med Deezer som reserv. Det kräver internet på spelledarens dator men inget konto.
 
 ## Bra att veta
 
@@ -40,7 +47,9 @@ npm test    # spelreglerna
 | Fil | Innehåll |
 | --- | --- |
 | `game.js` | Spelregler och poäng, utan DOM eller nätverk |
-| `emoji-songs.js` | Emojifrågorna och rättningen av dem |
+| `answers.js` | Automatisk rättning av svaren |
+| `emoji-songs.js` / `clip-songs.js` | Frågorna i Emojiquiz och låtarna i Snutten |
+| `find-clip.js` / `clip.js` | Hittar och spelar ljudet i Snutten |
 | `host.js` / `player.js` | Spelledarens och lagets vy |
 | `net.js` | Kopplingen mellan dem |
 | `vendor/` | MQTT.js och qrcode-generator (MIT) |

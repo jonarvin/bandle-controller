@@ -1,11 +1,12 @@
 // Små hjälpare som spelledarens och lagens vyer delar.
-import { currentSong, currentPull, awaitingAnswer, teamById, standings } from './game.js';
+import { currentSong, currentPull, awaitingAnswer, isQuiz, teamById, standings } from './game.js';
 
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = value => String(value).replace(/[&<>"']/g, c => ESCAPES[c]);
 const color = team => (/^#[0-9a-f]{6}$/i.test(team?.color) ? team.color : '#f3f3f3');
 export const teamStyle = team => `style="--team:${color(team)}"`;
-export const GAMES = { bandle: 'Bandlebromsen', emoji: 'Emojiquiz' };
+export const GAMES = { bandle: 'Bandlebromsen', emoji: 'Emojiquiz', clip: 'Snutten' };
+export const seconds = n => `${esc(String(n).replace('.', ','))} ${n === 1 ? 'sekund' : 'sekunder'}`;
 export const roundName = (g, index) => `${g.kind === 'emoji' ? 'Fråga' : 'Låt'} ${index + 1}`;
 
 /** Klär sidan i spelets färger och namn. */
@@ -41,7 +42,7 @@ export function trackHTML(g, clickable) {
     const team = pulled && teamById(g, pulled.team);
     const mark = pulled?.result === 'right' ? '✓ ' : pulled?.result === 'wrong' ? '✗ ' : '';
     const cls = ['stop', !song.done && i === g.level && 'now', !song.done && i < g.level && 'passed', team && 'pulled', pulled?.result === 'wrong' && 'wrong'];
-    const inner = `<span class="dot">${esc(p)}</span><span class="who">${team ? mark + esc(team.name) : ''}</span>`;
+    const inner = `<span class="dot">${esc(p)}</span><span class="who">${team ? mark + esc(team.name) : song.seconds ? `${esc(String(song.seconds[i]).replace('.', ','))} s` : ''}</span>`;
     const attrs = `class="${cls.filter(Boolean).join(' ')}" ${team ? teamStyle(team) : ''} ${!song.done && i === g.level ? 'aria-current="step"' : ''}`;
     return clickable
       ? `<li><button type="button" ${attrs} ${locked ? 'disabled' : ''} data-do="level" data-level="${i}" data-k="level${i}" aria-label="Gå till nivån för ${points(p)}">${inner}</button></li>`
@@ -56,16 +57,19 @@ export function answerHTML(g, p) {
     <p class="text ${p.answer ? '' : 'none'}">${esc(p.answer || 'Inget svar')}</p></div>`;
 }
 
-export const emojiHTML = song => `<div class="emoji"><p class="emojis">${esc(song.emojis)}</p><p>${esc(song.hint)}</p></div>`;
+/** Det lagen ska lista ut: emojis, eller hur mycket av låten som hörs. */
+export const promptHTML = (song, level) => song.kind === 'clip'
+  ? `<div class="emoji"><p class="heard">${seconds(song.seconds[level])}</p><p>${points(song.points[level])} för rätt svar nu</p></div>`
+  : `<div class="emoji"><p class="emojis">${esc(song.emojis)}</p><p>${esc(song.hint)}</p></div>`;
 
-/** Rätt svar på en emojifråga, bara när låten rättas. */
-export const solutionHTML = song => `<div class="emoji solved"><p class="emojis">${esc(song.emojis)}</p>
+/** Rätt svar, bara när låten rättas. */
+export const solutionHTML = song => `<div class="emoji solved">${song.emojis ? `<p class="emojis">${esc(song.emojis)}</p>` : ''}
   <p class="title">${esc(song.title)}</p><p>${esc(song.artist)}</p></div>`;
 
-/** Ställningen, med poängen från frågan som just rättats i emojiquizet. */
+/** Ställningen, med poängen från frågan som just rättats när alla lag svarar. */
 export function standingsHTML(g, mine) {
   const song = currentSong(g);
-  const gained = t => (g.kind === 'emoji' && song.done && song.pulls[t.id]?.result === 'right' ? `<span class="gain">+${esc(song.pulls[t.id].points)}</span>` : '');
+  const gained = t => (isQuiz(song) && song.done && song.pulls[t.id]?.result === 'right' ? `<span class="gain">+${esc(song.pulls[t.id].points)}</span>` : '');
   const rows = standings(g).map(t => `
     <li class="${t.id === mine ? 'mine' : ''}" ${teamStyle(t)}>
       <span class="place">${t.place}</span><span class="name">${esc(t.name)}</span>${gained(t)}<span class="score">${esc(t.score)}</span>

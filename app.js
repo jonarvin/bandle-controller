@@ -8,6 +8,7 @@ function route() {
   const code = location.hash.match(/^#spel=([a-z]{4})$/i)?.[1].toUpperCase();
   if (code) return startPlayer(root, code);
   if (location.hash === '#emoji') return startHost(root, 'emoji');
+  if (location.hash === '#clip') return startHost(root, 'clip');
   if (location.hash === '#bandle' || location.hash === '#styr') return startHost(root, 'bandle');
   startPage();
 }
@@ -25,7 +26,7 @@ function startPage() {
   root.innerHTML = `
     <div class="start">
       <section>
-        <h1>Två musikspel för lag</h1>
+        <h1>Tre musikspel för lag</h1>
         <p class="lead">En styr spelet från datorn, och lagen svarar på mobilen.</p>
       </section>
       <section class="panel">
@@ -37,6 +38,7 @@ function startPage() {
       </section>
       ${card('bandle', '🚨', 'Lyssna på Bandle och dra i bromsen. Ett lag kan dra per nivå, och ju tidigare ni drar desto mer är svaret värt.')}
       ${card('emoji', '💃👑', 'Lista ut låttiteln bakom emojisarna. Alla lag svarar på varje fråga.')}
+      ${card('clip', '🎧', 'Känn igen låten på en halv sekund. Ju mer ni behöver höra, desto färre poäng.')}
     </div>`;
   root.querySelector('#join').addEventListener('submit', e => {
     e.preventDefault();

@@ -1,6 +1,8 @@
 // Frågorna i emojiquizet: [emojis, titel, artist]. Lägg gärna till egna rader.
 // Titlar rättas utan hänsyn till skiljetecken, stora bokstäver och det som står i parentes.
 
+import { withoutParens } from './answers.js';
+
 const SWEDISH = [
   ['☀️⏰', 'Sommartider', 'Gyllene Tider'],
   ['👧👧📺2️⃣', 'Flickorna på TV2', 'Gyllene Tider'],
@@ -106,46 +108,9 @@ const ENGLISH = [
   ['👋', 'Hello', 'Adele'],
 ];
 
-const withoutParens = title => title.replace(/\(.*?\)/g, ' ').trim();
-
 const question = language => ([emojis, title, artist]) => {
   const words = withoutParens(title).split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length;
   return { emojis, title, artist, hint: `${language} titel, ${words} ord` };
 };
 
 export const QUESTIONS = [...SWEDISH.map(question('Svensk')), ...ENGLISH.map(question('Engelsk'))];
-
-/** Slumpar en fråga som inte är använd. Är alla använda får vilken som helst komma igen. */
-export function pickQuestion(used) {
-  const fresh = QUESTIONS.filter(q => !used.includes(q.emojis));
-  const pool = fresh.length ? fresh : QUESTIONS;
-  return pool[Math.floor(Math.random() * pool.length)];
-}
-
-// ---- Rättning ----
-
-const normalize = text => String(text).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
-  .replace(/['’]/g, '').replace(/&/g, ' and ')
-  .split(/[^\p{L}\p{N}]+/u).filter(w => w && !['and', 'och', 'the'].includes(w)).join('');
-
-function distance(a, b) {
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j++) {
-      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    }
-    row = next;
-  }
-  return row[b.length];
-}
-
-/** Förslag på rättning: tål småfel i stavningen och att artisten står med. */
-export function isRight(answer, title, artist) {
-  const given = normalize(answer);
-  const by = normalize(artist);
-  return [title, withoutParens(title)].map(normalize).some(t => {
-    const slack = t.length < 5 ? 0 : t.length < 9 ? 1 : 2;
-    return [t, t + by, by + t].some(right => distance(given, right) <= slack);
-  });
-}

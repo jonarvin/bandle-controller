@@ -23,6 +23,7 @@
 /* Varje spel har sina egna färger. Gäller hela sidan, eller spelets kort på startsidan. */
 [data-game=bandle] { --bg: #0d2b2a; --panel: #143b39; --raised: #1d4c49; --line: #3a6d69; --muted: #a9c6c1; --ink: #0a1f1e; }
 [data-game=emoji] { --bg: #232a6b; --panel: #303888; --raised: #414ba6; --line: #6f79cf; --muted: #c5cbf5; --ink: #171c4d; --accent: #ff9ec4; }
+[data-game=clip] { --bg: #4a1330; --panel: #641d43; --raised: #7d2a57; --line: #b0608a; --muted: #efc3d7; --ink: #300a1e; --accent: #c6f06b; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -39,7 +40,7 @@ a { color: var(--accent); }
 .bar { padding: .75rem max(1.25rem, env(safe-area-inset-left)) .85rem; border-bottom: 8px solid var(--panel); }
 /* Varningsranden från framsidan på ett lok */
 [data-game=bandle] .bar { border-image: repeating-linear-gradient(115deg, var(--accent) 0 18px, var(--ink) 18px 36px) 8; }
-[data-game=emoji] .bar { border-color: var(--accent); }
+[data-game=emoji] .bar, [data-game=clip] .bar { border-color: var(--accent); }
 .bar a { font: 700 1.35rem/1 var(--head); color: var(--text); text-decoration: none; }
 main { max-width: 76rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
 
@@ -160,6 +161,11 @@ button.stop:enabled:hover .dot { border-color: var(--text); }
 .emojis { font-size: clamp(3.2rem, 11vw, 6rem); line-height: 1.2; }
 .player .emojis { font-size: 4rem; }
 .stage .emoji { margin: .75rem 0 1rem; }
+.heard { font: 700 clamp(2.6rem, 8vw, 4rem)/1.05 var(--head); color: var(--text); }
+.clipSolution { display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: center; margin: .75rem 0 1rem; padding: 1.25rem; border-radius: 10px; background: var(--ink); color: var(--muted); }
+.clipSolution img { border-radius: 8px; }
+.clipSolution .title { font: 700 2.2rem/1.1 var(--head); color: var(--text); }
+.clipSolution .row { margin-top: .75rem; gap: 1rem; }
 .solved .emojis, .player .solved .emojis { font-size: 2.5rem; }
 .emoji .title { font: 700 2.2rem/1.1 var(--head); color: var(--text); text-wrap: balance; }
 #question:empty { display: none; }
@@ -180,7 +186,7 @@ button.stop:enabled:hover .dot { border-color: var(--text); }
 .panel .standings li { background: var(--ink); }
 
 /* Startsidan */
-.start { max-width: 46rem; margin: 1.5rem auto; display: grid; gap: 1.25rem; grid-template-columns: 1fr 1fr; }
+.start { max-width: 64rem; margin: 1.5rem auto; display: grid; gap: 1.25rem; grid-template-columns: repeat(3, 1fr); }
 .start section:not([data-game]) { grid-column: 1 / -1; }
 .start [data-game] { background: var(--bg); color: var(--text); border-top: 8px solid var(--accent); }
 .start [data-game] h2 { font-size: 2.1rem; }
@@ -194,7 +200,7 @@ button.stop:enabled:hover .dot { border-color: var(--text); }
 
 @media (max-width: 800px) {
   .host { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'stage' 'teams' 'side'; grid-template-rows: none; }
-  .start { grid-template-columns: 1fr; }
+  .start { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 480px) {
   main { padding-inline: 1rem; }
