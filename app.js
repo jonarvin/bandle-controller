@@ -38,7 +38,7 @@ function startPage() {
       </section>
       ${card('bandle', '🚨', 'Lyssna på Bandle och dra i bromsen. Ett lag kan dra per nivå, och ju tidigare ni drar desto mer är svaret värt.')}
       ${card('emoji', '💃👑', 'Lista ut låttiteln bakom emojisarna. Alla lag svarar på varje fråga.')}
-      ${card('clip', '🎧', 'Känn igen låten på en halv sekund. Ju mer ni behöver höra, desto färre poäng.')}
+      ${card('clip', '🎧', 'Känn igen låten på en halv sekund och dra före de andra. Ju mer ni behöver höra, desto färre poäng.')}
     </div>`;
   root.querySelector('#join').addEventListener('submit', e => {
     e.preventDefault();

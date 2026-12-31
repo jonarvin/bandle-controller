@@ -40,11 +40,11 @@ test('alla lag svarar en gång var, och ingen kan dra', () => {
   const g = setup();
   assert.equal(g.songs.length, 1);
   assert.equal(G.pull(g, 'a'), false);
-  assert.equal(G.answerQuiz(g, 'a', '🧟', 'Zombie'), false);
-  assert.equal(G.answerQuiz(g, 'a', Q.emojis, 'dancing quen'), true);
-  assert.equal(G.answerQuiz(g, 'a', Q.emojis, 'Waterloo'), false);
+  assert.equal(G.answerOpen(g, 'a', '🧟', 'Zombie'), false);
+  assert.equal(G.answerOpen(g, 'a', Q.emojis, 'dancing quen'), true);
+  assert.equal(G.answerOpen(g, 'a', Q.emojis, 'Waterloo'), false);
   assert.equal(G.allAnswered(g), false);
-  assert.equal(G.answerQuiz(g, 'b', Q.emojis, 'Waterloo'), true);
+  assert.equal(G.answerOpen(g, 'b', Q.emojis, 'Waterloo'), true);
   assert.equal(G.allAnswered(g), true);
   G.finishSong(g);
   assert.deepEqual([G.score(g, 'a'), G.score(g, 'b')], [2, 0]);
@@ -54,7 +54,7 @@ test('alla lag svarar en gång var, och ingen kan dra', () => {
 
 test('mobilerna får varken titel eller svar i förväg', () => {
   const g = setup();
-  G.answerQuiz(g, 'a', Q.emojis, 'Hemligt');
+  G.answerOpen(g, 'a', Q.emojis, 'Hemligt');
   const before = JSON.stringify(G.publicView(g));
   assert.ok(!/Dancing|ABBA|Hemligt/.test(before));
   assert.ok(before.includes(Q.emojis));
@@ -65,7 +65,7 @@ test('mobilerna får varken titel eller svar i förväg', () => {
 test('nästa fråga kommer först när den förra är rättad', () => {
   const g = setup();
   G.setEmojiPoints(g, 4);
-  G.answerQuiz(g, 'a', Q.emojis, 'Dancing Queen');
+  G.answerOpen(g, 'a', Q.emojis, 'Dancing Queen');
   assert.equal(G.startEmoji(g, Q), false);
   G.finishSong(g);
   assert.equal(G.startEmoji(g, Q), true);
@@ -77,7 +77,7 @@ test('nästa fråga kommer först när den förra är rättad', () => {
 
 test('sparade Bandle-spel med emojifrågor i sig går att fortsätta', () => {
   const g = setup();
-  G.answerQuiz(g, 'a', Q.emojis, 'Dancing Queen');
+  G.answerOpen(g, 'a', Q.emojis, 'Dancing Queen');
   G.finishSong(g);
   G.startEmoji(g, Q);
   delete g.kind;

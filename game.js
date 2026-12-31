@@ -4,11 +4,11 @@
 // done betyder att nivåerna är spelade och att svaren visas och rättas.
 // answer är null tills laget svarat, och '' om laget inte lämnade något svar.
 //
-// I de andra spelen har låten också kind, title och artist. Där svarar alla lag, så pulls
-// har lagets id som nyckel i stället för nivån.
-//   'emoji': emojis och hint. Bara en nivå.
+// I de andra spelen har låten också kind, title och artist, och rättas automatiskt.
+//   'emoji': emojis och hint. Bara en nivå, och alla lag svarar, så pulls har lagets id
+//            som nyckel i stället för nivån.
 //   'clip':  id, seconds (hur mycket som hörs på varje nivå), start, preview, artwork, link och source.
-//            Laget får poängen för nivån det svarade på.
+//            Lagen drar precis som i Bandle.
 //
 // result är null (inte rättat), 'right' eller 'wrong'. Poängen räknas alltid
 // fram ur dragen, så en ändrad rättning slår igenom direkt.
@@ -36,8 +36,10 @@ export const cleanName = name => clean(name, NAME_MAX);
 const sameName = (a, b) => a.toLocaleLowerCase('sv') === b.toLocaleLowerCase('sv');
 
 const newSong = points => ({ points: [...points], done: false, pulls: {} });
-/** Alla lag svarar, i stället för att dra. */
+/** Sidan har egna frågor med facit, till skillnad från Bandle. */
 export const isQuiz = song => Boolean(song.kind);
+/** Alla lag svarar, i stället för att ett lag drar per nivå. */
+export const isOpen = song => song.kind === 'emoji';
 export const questionId = song => song.id ?? song.emojis;
 
 /** Utom i Bandle är första låten tom tills startEmoji eller startClip byter ut den. */
@@ -96,11 +98,12 @@ export function adjustScore(g, id, delta) {
 
 const hasPulled = (song, teamId) => Object.values(song.pulls).some(p => p.team === teamId);
 
-/** Varför laget inte får dra just nu: 'done', 'quiz', 'taken', 'used', 'unknown' eller null om det får dra. */
+/** Varför laget inte får dra just nu: 'done', 'waiting', 'open', 'taken', 'used', 'unknown' eller null om det får dra. */
 export function blockedReason(g, teamId) {
   if (!teamById(g, teamId)) return 'unknown';
   if (currentSong(g).done) return 'done';
-  if (g.kind !== 'bandle' || isQuiz(currentSong(g))) return 'quiz';
+  if (g.kind !== 'bandle' && !isQuiz(currentSong(g))) return 'waiting'; // ingen fråga ännu
+  if (isOpen(currentSong(g))) return 'open';
   if (currentPull(g)) return 'taken';
   if (g.oncePerSong && hasPulled(currentSong(g), teamId)) return 'used';
   return null;
@@ -116,7 +119,7 @@ export function pull(g, teamId, song = g.song, level = g.level) {
 /** Lämnar lagets svar. Det går inte att ändra, annars kunde man vänta in fler instrument. */
 export function answer(g, teamId, song, level, text) {
   if (!Number.isInteger(song) || !Number.isInteger(level)) return false;
-  if (g.songs[song] && isQuiz(g.songs[song])) return false;
+  if (g.songs[song] && isOpen(g.songs[song])) return false;
   const p = g.songs[song]?.pulls[level];
   if (!p || p.team !== teamId || p.answer !== null) return false;
   p.answer = clean(text, ANSWER_MAX);
@@ -124,10 +127,10 @@ export function answer(g, teamId, song, level, text) {
 }
 
 /** Svar när alla får svara. id är frågan laget såg, så att ett sent svar inte hamnar på nästa. */
-export function answerQuiz(g, teamId, id, text) {
+export function answerOpen(g, teamId, id, text) {
   const song = currentSong(g);
   text = clean(text, ANSWER_MAX);
-  if (!isQuiz(song) || song.done || questionId(song) !== id || !text || !teamById(g, teamId) || hasPulled(song, teamId)) return false;
+  if (!isOpen(song) || song.done || questionId(song) !== id || !text || !teamById(g, teamId) || hasPulled(song, teamId)) return false;
   song.pulls[teamId] = { team: teamId, points: song.points[g.level], answer: text, result: null };
   return true;
 }
@@ -157,14 +160,17 @@ export const startClip = (g, { title, artist, preview, artwork, link, source }) 
 export function canFinish(g) {
   const song = currentSong(g);
   if (song.done || awaitingAnswer(g)) return false;
-  if (isQuiz(song)) return true;
+  if (isOpen(song)) return true;
   const allPulled = g.oncePerSong && g.teams.length > 0 && g.teams.every(t => hasPulled(song, t.id));
   return allPulled || g.level === song.points.length - 1;
 }
 
 export function finishSong(g) {
   if (!canFinish(g)) return;
-  const song = currentSong(g);
+  closeSong(currentSong(g));
+}
+
+function closeSong(song) {
   song.done = true;
   for (const p of Object.values(song.pulls)) {
     if (isQuiz(song)) p.result = isRight(p.answer, song.title, song.artist) ? 'right' : 'wrong';
@@ -189,7 +195,8 @@ export function publicView(g) {
   };
 }
 
-/** Lagar sparade Bandle-spel från innan lagen skrev svar och från när emojifrågor låg i samma spel. */
+/** Lagar sparade spel från äldre versioner, där lagen inte skrev svar, där emojifrågor låg i
+ * Bandle-spelet eller där alla fick svara samtidigt i Snutten. */
 export function upgrade(g) {
   g.emojiPoints ??= DEFAULT_EMOJI_POINTS;
   g.seconds ??= [...DEFAULT_SECONDS];
@@ -204,6 +211,7 @@ export function upgrade(g) {
   g.songs.forEach((s, i) => {
     s.done ??= i !== g.song;
     for (const p of Object.values(s.pulls)) if (p.answer === undefined) p.answer = '';
+    if (s.kind === 'clip' && !s.done && Object.entries(s.pulls).some(([key, p]) => key === p.team)) closeSong(s);
   });
   return g;
 }

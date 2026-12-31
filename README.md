@@ -25,7 +25,7 @@ Frågorna finns i `emoji-songs.js`, en rad per låt. Använda frågor kommer int
 
 ## Snutten
 
-Spelledarens dator spelar en kort bit av en låt. Nivåerna är 0,5, 1, 2, 5 och 10 sekunder och ger 10, 8, 6, 4 och 2 poäng. Varje lag eller spelare svarar en gång per låt, när de vill, och får poängen för nivån de svarade på. Svaren rättas automatiskt när spelledaren klickar **Visa svaret**. Tider och poäng går att ändra under Inställningar.
+Spelledarens dator spelar en kort bit av en låt. Nivåerna är 0,5, 1, 2, 5 och 10 sekunder och ger 10, 8, 6, 4 och 2 poäng. Precis som i Bandlebromsen kan bara ett lag dra per nivå: musiken stannar, nivån låses för de andra och laget skriver sitt svar. Svaren visas och rättas automatiskt efter sista nivån, eller när alla lag har dragit. Tider och poäng går att ändra under Inställningar.
 
 Låtarna finns i `clip-songs.js`, en rad per låt. Ljudet är 30 sekunder långa förhandslyssningar som hämtas från Apple när låten spelas, med Deezer som reserv. Det kräver internet på spelledarens dator men inget konto.
 

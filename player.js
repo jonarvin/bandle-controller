@@ -1,7 +1,7 @@
 // Lagets vy på mobilen. Visar en kopia av spelledarens läge och skickar drag.
 import * as G from './game.js';
 import { connect } from './net.js';
-import { showGame, roundName, esc, points, setHTML, teamStyle, trackHTML, answerHTML, promptHTML, solutionHTML, standingsHTML, pulledTeam, store, keepAwake } from './ui.js';
+import { showGame, roundName, esc, points, setHTML, teamStyle, trackHTML, answerHTML, emojiHTML, solutionHTML, standingsHTML, pulledTeam, store, keepAwake } from './ui.js';
 
 const POLL = 4000;        // hör av oss så att spelledaren vet att vi är kvar
 const HOST_SILENT = 10000;
@@ -15,7 +15,7 @@ export function startPlayer(root, code) {
   let me = store.get(key);   // { id, name }
   let joined = false;        // har spelledaren bekräftat laget?
   let pending = null;        // { id, song, level, since }
-  let sent = store.get(answerKey); // lagets senaste svar: { song, level, text } eller { song, q, text }
+  let sent = store.get(answerKey); // lagets senaste svar: { song, q, level, text }
   let formFor = null;                // vilken fråga svarsrutan gäller
   let notice = '';
   let lastHeard = 0;
@@ -104,7 +104,7 @@ export function startPlayer(root, code) {
   function stillCounts({ song, level, q }) {
     const round = g.songs[song];
     if (!round || !me || G.questionId(round) !== q) return false;
-    if (G.isQuiz(round)) return !round.done || Boolean(round.pulls[me.id]);
+    if (G.isOpen(round)) return !round.done || Boolean(round.pulls[me.id]);
     return round.pulls[level]?.team === me.id;
   }
 
@@ -112,8 +112,8 @@ export function startPlayer(root, code) {
   function sendAnswer() {
     const round = sent && me && g?.songs[sent.song];
     if (!round) return;
-    if (G.isQuiz(round)) {
-      if (!round.done && !round.pulls[me.id]) net.send({ t: 'quiz', team: me.id, ...sent });
+    if (G.isOpen(round)) {
+      if (!round.done && !round.pulls[me.id]) net.send({ t: 'open', team: me.id, ...sent });
     } else if (round.pulls[sent.level]?.answer === null) {
       net.send({ t: 'answer', team: me.id, ...sent });
     }
@@ -170,7 +170,7 @@ export function startPlayer(root, code) {
       $('message').textContent = 'Snart kommer första låten';
       return;
     }
-    if (G.isQuiz(G.currentSong(g))) return renderQuestion(G.currentSong(g));
+    if (G.isOpen(G.currentSong(g))) return renderQuestion(G.currentSong(g));
     setHTML($('question'), '');
 
     const winner = pulledTeam(g);
@@ -207,13 +207,12 @@ export function startPlayer(root, code) {
   }
 
   function renderQuestion(song) {
-    const arrived = song.pulls[me.id];
+    const arrived = Boolean(song.pulls[me.id]);
     const mine = sent?.song === g.song ? sent.text : null;
-    setHTML($('question'), promptHTML(song, g.level));
+    setHTML($('question'), emojiHTML(song));
     $('brake').hidden = true;
     showForm(arrived || mine ? null : G.questionId(song));
-    const worth = song.kind === 'clip' && arrived ? `, för ${points(arrived.points)}` : '';
-    $('message').textContent = arrived ? (mine ? `Ert svar: ${mine}${worth}` : `Svaret är inlämnat${worth}`) : mine ? 'Skickar svaret…' : '';
+    $('message').textContent = arrived ? (mine ? `Ert svar: ${mine}` : 'Svaret är inlämnat') : mine ? 'Skickar svaret…' : '';
   }
 
   function reviewHTML() {
@@ -230,8 +229,7 @@ export function startPlayer(root, code) {
     e.preventDefault();
     const text = e.target.elements.answer.value.trim();
     if (!text) return;
-    const song = G.currentSong(g);
-    sent = G.isQuiz(song) ? { song: g.song, q: G.questionId(song), text } : { song: g.song, level: g.level, text };
+    sent = { song: g.song, q: G.questionId(G.currentSong(g)), level: g.level, text };
     store.set(answerKey, sent);
     document.activeElement?.blur();
     sendAnswer();

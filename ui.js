@@ -57,19 +57,20 @@ export function answerHTML(g, p) {
     <p class="text ${p.answer ? '' : 'none'}">${esc(p.answer || 'Inget svar')}</p></div>`;
 }
 
-/** Det lagen ska lista ut: emojis, eller hur mycket av låten som hörs. */
-export const promptHTML = (song, level) => song.kind === 'clip'
-  ? `<div class="emoji"><p class="heard">${seconds(song.seconds[level])}</p><p>${points(song.points[level])} för rätt svar nu</p></div>`
-  : `<div class="emoji"><p class="emojis">${esc(song.emojis)}</p><p>${esc(song.hint)}</p></div>`;
+export const emojiHTML = song => `<div class="emoji"><p class="emojis">${esc(song.emojis)}</p><p>${esc(song.hint)}</p></div>`;
 
 /** Rätt svar, bara när låten rättas. */
 export const solutionHTML = song => `<div class="emoji solved">${song.emojis ? `<p class="emojis">${esc(song.emojis)}</p>` : ''}
   <p class="title">${esc(song.title)}</p><p>${esc(song.artist)}</p></div>`;
 
-/** Ställningen, med poängen från frågan som just rättats när alla lag svarar. */
+/** Ställningen, med poängen från frågan som just rättats. */
 export function standingsHTML(g, mine) {
   const song = currentSong(g);
-  const gained = t => (isQuiz(song) && song.done && song.pulls[t.id]?.result === 'right' ? `<span class="gain">+${esc(song.pulls[t.id].points)}</span>` : '');
+  const gained = t => {
+    if (!isQuiz(song) || !song.done) return '';
+    const sum = Object.values(song.pulls).filter(p => p.team === t.id && p.result === 'right').reduce((n, p) => n + p.points, 0);
+    return sum ? `<span class="gain">+${esc(sum)}</span>` : '';
+  };
   const rows = standings(g).map(t => `
     <li class="${t.id === mine ? 'mine' : ''}" ${teamStyle(t)}>
       <span class="place">${t.place}</span><span class="name">${esc(t.name)}</span>${gained(t)}<span class="score">${esc(t.score)}</span>

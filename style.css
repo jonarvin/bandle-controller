@@ -161,7 +161,6 @@ button.stop:enabled:hover .dot { border-color: var(--text); }
 .emojis { font-size: clamp(3.2rem, 11vw, 6rem); line-height: 1.2; }
 .player .emojis { font-size: 4rem; }
 .stage .emoji { margin: .75rem 0 1rem; }
-.heard { font: 700 clamp(2.6rem, 8vw, 4rem)/1.05 var(--head); color: var(--text); }
 .clipSolution { display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: center; margin: .75rem 0 1rem; padding: 1.25rem; border-radius: 10px; background: var(--ink); color: var(--muted); }
 .clipSolution img { border-radius: 8px; }
 .clipSolution .title { font: 700 2.2rem/1.1 var(--head); color: var(--text); }

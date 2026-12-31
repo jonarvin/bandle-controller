@@ -12,24 +12,46 @@ function setup() {
   return g;
 }
 
-test('poängen beror på hur mycket laget hört när det svarade', () => {
+/** Spelar igenom låten utan att någon drar. */
+function play(g) {
+  G.gotoLevel(g, G.currentSong(g).points.length - 1);
+  G.finishSong(g);
+}
+
+test('bara ett lag per nivå, och poängen beror på hur mycket som hörts', () => {
   const g = setup();
   G.startClip(g, SONG);
-  const id = G.currentSong(g).id;
-  G.answerQuiz(g, 'a', id, 'waterlo');
+  assert.equal(G.pull(g, 'a'), true);
+  assert.equal(G.pull(g, 'b'), false);
   G.gotoLevel(g, 1);
+  assert.equal(g.level, 0, 'väntar på svaret');
+  G.answer(g, 'a', 0, 0, 'Mamma Mia');
+  G.gotoLevel(g, 2);
+  assert.equal(G.blockedReason(g, 'a'), 'used');
+  assert.equal(G.canFinish(g), false);
+  G.pull(g, 'b');
+  G.answer(g, 'b', 0, 2, 'waterlo');
   G.gotoLevel(g, 3);
-  G.answerQuiz(g, 'b', id, 'ABBA Waterloo');
-  G.answerQuiz(g, 'c', id, 'Mamma Mia');
-  assert.equal(G.answerQuiz(g, 'a', id, 'Waterloo'), false);
+  G.pull(g, 'c');
+  G.answer(g, 'c', 0, 3, '');
+  assert.equal(G.canFinish(g), true, 'alla lag har dragit');
   G.finishSong(g);
-  assert.deepEqual(['a', 'b', 'c'].map(t => G.score(g, t)), [10, 4, 0]);
+  assert.deepEqual(['a', 'b', 'c'].map(t => G.score(g, t)), [0, 6, 0]);
+});
+
+test('sparad låt där alla fick svara avslutas', () => {
+  const g = setup();
+  G.startClip(g, SONG);
+  G.currentSong(g).pulls = { a: { team: 'a', points: 8, answer: 'Waterloo', result: null } };
+  G.upgrade(g);
+  assert.equal(G.currentSong(g).done, true);
+  assert.equal(G.score(g, 'a'), 8);
 });
 
 test('det går inte att backa till en kortare snutt', () => {
   const g = setup();
   G.startClip(g, SONG);
-  G.finishSong(g);
+  play(g);
   G.startClip(g, SONG);
   G.gotoLevel(g, 2);
   G.gotoLevel(g, 0);
@@ -39,12 +61,12 @@ test('det går inte att backa till en kortare snutt', () => {
   assert.equal(g.level, 2);
 });
 
-test('ingen kan dra, inte ens innan första låten hämtats', () => {
+test('ingen kan dra innan första låten hämtats', () => {
   const g = setup();
   assert.equal(G.pull(g, 'a'), false);
   G.startClip(g, SONG);
   assert.equal(g.songs.length, 1);
-  assert.equal(G.pull(g, 'a'), false);
+  assert.equal(G.pull(g, 'a'), true);
 });
 
 test('mobilerna får inte veta låten i förväg', () => {
@@ -64,7 +86,7 @@ test('nya nivåer gäller från nästa låt', () => {
   G.startClip(g, SONG);
   G.setClipLevels(g, [3, 1], [1, 4]);
   assert.equal(G.currentSong(g).points.length, 5);
-  G.finishSong(g);
+  play(g);
   G.startClip(g, SONG);
   assert.deepEqual([G.currentSong(g).points, G.currentSong(g).seconds], [[3, 1], [1, 4]]);
 });
